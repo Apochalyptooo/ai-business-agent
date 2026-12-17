@@ -1,49 +1,47 @@
-# ai-business-agent
-AI Business Agent – An open-source AI system for business research, automation and content creation.
-AI Business Agent 🤖
+# AI Business Agent
 
-An open-source AI-powered business automation system.
+AI Business Agent est un petit programme en Python qui aide à réfléchir à un projet d'entreprise locale : trouver une idée, préparer une analyse de marché, rédiger un brouillon de publication Facebook et explorer des pistes de revenus.
 
-AI Business Agent is a project designed to build an intelligent team of AI agents capable of researching business opportunities, analyzing markets, developing business strategies and creating marketing content.
+Il est pensé pour un projet de création de sites vitrines simples pour les commerçants locaux, afin de les aider à être visibles sur Internet.
 
-🎯 Mission
+## Ce que fait le programme aujourd'hui
 
-Build an accessible AI business assistant that helps individuals identify opportunities, launch projects and automate repetitive tasks.
+Un menu interactif en français, en ligne de commande, avec quatre choix :
 
-🧠 Planned AI Agents
+1. Rechercher une idée de business
+2. Analyser un marché
+3. Créer une publication Facebook
+4. Trouver des idées de revenus
 
-* Research Agent: Finds and analyzes business opportunities.
-* Business Agent: Evaluates markets, competition and business models.
-* Content Agent: Creates marketing content and publications.
-* Manager Agent: Coordinates the different agents.
+Les réponses sont des exemples locaux, écrits dans le code. Aucune API d'intelligence artificielle n'est encore connectée au projet, et le programme ne publie rien tout seul : chaque texte doit être relu et adapté avant publication.
 
-🛠️ Technology
+## Lancer le programme
 
-* Python
-* Artificial Intelligence APIs
-* GitHub
-* Automation tools
-* Web interface
+```bash
+python3 src/main.py
+```
 
-🚀 Development Roadmap
+## Lancer les tests
 
-* [x]	Create the GitHub repository.
-* [ ]	Define the project architecture.
-* [ ]	Build the first functional AI agent.
-* [ ]	Connect an AI model.
-* [ ]	Develop the business research module.
-* [ ]	Add content generation.
-* [ ]	Build a simple user interface.
-* [ ]	Test and improve the system.
+```bash
+python3 -m unittest discover -s tests
+```
 
-🌍 Vision
+## Feuille de route
 
-Create an open-source AI business assistant accessible to everyone, including beginners with no programming experience.
+- [x] Créer le dépôt GitHub
+- [x] Premier menu interactif en français, avec tests automatisés
+- [ ] Adapter les réponses au projet de sites pour commerçants locaux
+- [ ] Connecter un modèle d'intelligence artificielle
+- [ ] Ajouter un module de recherche d'opportunités locales
+- [ ] Ajouter la génération de contenu pour les commerçants
+- [ ] Créer une interface simple, utilisable sur téléphone
+- [ ] Tester et améliorer le système
 
-⚠️ Project Status
+## État du projet
 
-Early development. Features are planned and will be implemented progressively.
+Développement précoce. Les fonctions sont ajoutées progressivement, et chaque étape est testée avant d'être annoncée comme prête.
 
-📜 License
+## Droits
 
-MIT License (to be added).
+Tous droits réservés. Aucune licence d'utilisation, de copie ou de modification n'est accordée pour ce projet.
