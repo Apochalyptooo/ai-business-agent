@@ -4,6 +4,11 @@ Les réponses sont des exemples locaux : aucune API d'intelligence artificielle
 n'est encore connectée au projet.
 """
 
+try:
+    from src.devis import calculer_devis_interactif
+except ImportError:  # lancement direct : python3 src/main.py
+    from devis import calculer_devis_interactif
+
 
 def demander_texte(message: str) -> str:
     """Demande une réponse non vide à l'utilisateur."""
@@ -65,7 +70,8 @@ def afficher_menu() -> None:
     print("2. Analyser un marché")
     print("3. Créer une publication Facebook")
     print("4. Trouver des idées de revenus")
-    print("5. Quitter")
+    print("5. Calculer un devis")
+    print("6. Quitter")
 
 
 def main() -> None:
@@ -75,19 +81,20 @@ def main() -> None:
         "2": analyser_marche,
         "3": creer_publication_facebook,
         "4": trouver_idees_revenus,
+        "5": calculer_devis_interactif,
     }
 
     while True:
         afficher_menu()
-        choix = input("Votre choix (1 à 5) : ").strip()
+        choix = input("Votre choix (1 à 6) : ").strip()
 
-        if choix == "5":
+        if choix == "6":
             print("Merci d'avoir utilisé AI Business Agent. À bientôt !")
             break
         if choix in actions:
             actions[choix]()
         else:
-            print("Choix invalide. Saisissez un nombre de 1 à 5.\n")
+            print("Choix invalide. Saisissez un nombre de 1 à 6.\n")
 
 
 if __name__ == "__main__":
