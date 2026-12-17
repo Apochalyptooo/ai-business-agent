@@ -1,11 +1,17 @@
 """Tests automatisés du menu interactif AI Business Agent."""
 
+import subprocess
+import sys
 import unittest
 from contextlib import redirect_stdout
 from io import StringIO
+from pathlib import Path
 from unittest.mock import patch
 
 from src import main as app
+
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class MenuTests(unittest.TestCase):
@@ -17,8 +23,14 @@ class MenuTests(unittest.TestCase):
 
     def test_quit_displays_menu_and_exits(self):
         output = self.run_app(["5"])
-        self.assertIn("1. Rechercher une idée de business", output)
-        self.assertIn("5. Quitter", output)
+        for option in (
+            "1. Rechercher une idée de business",
+            "2. Analyser un marché",
+            "3. Créer une publication Facebook",
+            "4. Trouver des idées de revenus",
+            "5. Quitter",
+        ):
+            self.assertIn(option, output)
         self.assertIn("Merci d'avoir utilisé AI Business Agent", output)
 
     def test_invalid_choice_is_rejected(self):
@@ -39,6 +51,20 @@ class MenuTests(unittest.TestCase):
         output = self.run_app(["1", "   ", "jardinage", "5"])
         self.assertIn("Veuillez saisir une réponse", output)
         self.assertIn("jardinage", output)
+
+    def test_program_runs_as_documented_command(self):
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "src" / "main.py")],
+            input="5\n",
+            text=True,
+            capture_output=True,
+            cwd=ROOT,
+            timeout=5,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, msg=result.stderr)
+        self.assertIn("5. Quitter", result.stdout)
+        self.assertIn("Merci d'avoir utilisé AI Business Agent", result.stdout)
 
 
 if __name__ == "__main__":
