@@ -1,10 +1,12 @@
 """Rendu mobile-first, sans données commerciales fictives non signalées."""
 import json
 import re
+from functools import lru_cache
+from importlib import resources
 from html import escape
 from urllib.parse import quote, urlencode
 
-from src.photos_client import MENTION_ILLUSTRATION
+from src.photos_client import MENTION_ILLUSTRATION, PhotoWeb
 from src.prospection_locale.modeles import normaliser
 
 JOURS = ("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche")
@@ -43,13 +45,24 @@ THEMES = {
         ("Verres", "Échanger sur les besoins visuels.", ["Usage", "Correction", "Options"]),
         ("Ajustement", "Préparer un ajustement de lunettes.", ["Confort", "Tenue", "Conseil"])]),
 }
+# Texte de démonstration éditorial, explicitement non validé par le commerce.
+PRESENTATIONS_EXEMPLES = {
+    "coiffeur": "Une parenthèse pour soi, pour une coiffure qui vous ressemble.",
+    "boulangerie": "Une invitation à découvrir les pains, les gourmandises et les idées du jour.",
+    "restaurant": "Un moment à table, à partager selon vos envies.",
+    "fleuriste": "Des idées fleuries pour vos moments du quotidien et vos occasions.",
+    "beaute": "Un moment de détente et de beauté, à découvrir selon vos envies.",
+    "garage": "Échangez sur les besoins de votre véhicule et préparez votre prochaine visite.",
+    "opticien": "Découvrez des idées de lunettes adaptées à votre style et à vos besoins.",
+}
+
 DEFAUT = ("opticien", [
     ("Prestations", "Présenter les services.", ["Besoins", "Choix", "Devis"])])
 
 
 def modele_contenu():
     # null = jour non renseigné (donc non confirmé), [] = fermé.
-    return {"adresse": "", "telephone": "", "email": "", "horaires_confirmes": False,
+    return {"adresse": "", "telephone": "", "email": "", "presentation": "", "horaires_confirmes": False,
             "horaires": [None for _ in JOURS], "services": [], "avis": []}
 
 
@@ -85,6 +98,7 @@ def valider_contenu(brut):
     d = {**modele_contenu(), **brut}
     for k in ("adresse", "telephone", "email"):
         d[k] = _texte(d[k], k, 300, vide=True)
+    d["presentation"] = _texte(d["presentation"], "Présentation", 500, vide=True)
     if d["telephone"] and not telephone_lien(d["telephone"]):
         raise ValueError("Téléphone confirmé invalide.")
     if d["email"] and not email_valide(d["email"]):
@@ -149,35 +163,51 @@ def _lien(libelle, href, classe="", *, attributs=""):
     return f'<a class="{classe}" href="{e(href)}"{attributs}>{e(libelle)}</a>'
 
 
-def _figure(photo=None, *, hero=False, galerie=False, ambiance=False):
-    if photo is None:
-        return (f'<figure><div class="photo illustration" role="img" aria-label="{e(MENTION_ILLUSTRATION)}">'
-                f'<span>{e(MENTION_ILLUSTRATION)}</span></div></figure>')
-    src = "media/" + photo.nom
-    chargement = "" if hero else ' loading="lazy"'
+@lru_cache(maxsize=1)
+def _dimensions_ambiance():
+    return json.loads(resources.files("src.maquette_assets").joinpath("ambiance_dimensions.json").read_text(encoding="utf-8"))
+
+
+def theme_metier(metier):
+    cle = normaliser(metier)
+    return THEMES.get(ALIASES.get(cle, cle), DEFAUT)
+
+
+def photos_ambiance(metier):
+    """Quatre photos stock locales par métier ; jamais des preuves du commerce."""
+    theme = theme_metier(metier)[0]
+    dimensions = _dimensions_ambiance()
+    return [PhotoWeb(f"ambiance-{theme}-{i}.webp", *dimensions[f"ambiance-{theme}-{i}.webp"]) for i in range(4)]
+
+
+def _figure(photo, *, hero=False, galerie=False, illustration=False, ambiance=False):
+    src = ("assets/" if illustration else "media/") + photo.nom
+    mention = MENTION_ILLUSTRATION if illustration else "Photo fournie par le client"
+    if ambiance and not illustration:
+        mention += " · association au service à confirmer"
+    alt = "Photo d’ambiance du métier, ne représente pas ce commerce" if illustration else "Photo fournie par le client"
+    chargement = ' fetchpriority="high"' if hero else ' loading="lazy"'
     image = (f'<img class="photo" src="{e(src)}" width="{photo.largeur}" height="{photo.hauteur}" '
-             f'alt="Photo fournie par le client" decoding="async"'
-             f'{chargement}>')
+             f'alt="{e(alt)}" decoding="async"{chargement}>')
     if galerie:
-        image = f'<a class="agrandir" href="{e(src)}" aria-label="Agrandir la photo">{image}</a>'
-    mention = "Photo fournie par le client" + (" · association au service à confirmer" if ambiance else "")
-    return f'<figure>{image}<figcaption>{mention}</figcaption></figure>'
+        image = f'<a class="agrandir" href="{e(src)}" data-legende="{e(mention)}" aria-label="Agrandir : {e(mention)}">{image}</a>'
+    cls = " photo-illustration" if illustration else " photo-client"
+    return f'<figure class="visuel{cls}">{image}<figcaption class="photo-legende">{e(mention)}</figcaption></figure>'
 
 
-def _services(d, theme, photos, tel, email):
+def _services(d, theme, photos, *, illustration):
     exemples = not d["services"]
     liste = d["services"] or [{"titre": t, "description": desc, "points_cles": p} for t, desc, p in theme[1]]
-    cartes = []
+    articles = []
     for i, s in enumerate(liste):
-        titre = s["titre"]
-        image = _figure(photos[i % len(photos)] if photos else None, ambiance=True)
-        mail = "mailto:" + quote(email, safe="@") + "?" + urlencode({"subject": "Renseignement : " + titre}, quote_via=quote) if email else ""
-        lien = _lien("Écrire : " + titre, mail, "bouton secondaire") if mail else _lien("Appeler : " + titre, tel, "bouton secondaire")
+        # La première image stock est réservée à l'accueil.
+        photo = photos[1 + i % (len(photos)-1)] if illustration else photos[i % len(photos)]
+        image = _figure(photo, illustration=illustration, ambiance=True)
         points = "".join(f"<li>{e(p)}</li>" for p in s["points_cles"])
         note = '<p class="etiquette">Service d’exemple · à confirmer</p>' if exemples else ""
-        cartes.append(f'<article class="service">{image}<div class="service-texte">{note}<h3>{e(titre)}</h3>'
-                      f'<p>{e(s["description"])}</p><ul>{points}</ul>{lien}</div></article>')
-    return '<div class="services-grille">' + "".join(cartes) + "</div>"
+        articles.append(f'<article class="service"><div class="service-texte"><div class="service-entete"><span class="service-numero">{i+1:02d}</span>'
+                        f'<h3>{e(s["titre"])}</h3></div>{note}<p>{e(s["description"])}</p><ul>{points}</ul></div>{image}</article>')
+    return '<div class="services-liste">' + "".join(articles) + "</div>"
 
 
 def construire_html(fiche, photos, contenu=None, *, multi_pages=False, page_services=False):
@@ -186,47 +216,53 @@ def construire_html(fiche, photos, contenu=None, *, multi_pages=False, page_serv
         raise ValueError(f"Le mode multi-pages exige au moins {MIN_SERVICES} services distincts confirmés.")
     if page_services and not multi_pages:
         raise ValueError("La page services exige le mode multi-pages.")
-    theme = THEMES.get(ALIASES.get(normaliser(fiche["metier"]), normaliser(fiche["metier"])), DEFAUT)
+    theme = theme_metier(fiche["metier"])
+    illustration = not photos
+    visuels = list(photos) if photos else photos_ambiance(fiche["metier"])
+    presentation = d["presentation"] or PRESENTATIONS_EXEMPLES.get(theme[0], "Découvrez les prestations et préparez votre visite.")
+    etiquette_presentation = '' if d["presentation"] else '<span class="note presentation-label">Présentation d’exemple · à confirmer</span>' 
     nom = e(fiche["nom"])
     metier = e(fiche["metier"])
     ville = e(fiche.get("ville") or "")
-    adresse = d["adresse"] or fiche.get("adresse") or ""
-    telephone = d["telephone"] or fiche.get("telephone") or ""
+    # Les données prospectées sont privées : aucun repli sur la fiche brute,
+    # ni dans le texte, ni dans les href ou autres attributs HTML.
+    adresse = d["adresse"]
+    telephone = d["telephone"]
     numero = telephone_lien(telephone)
     tel = "tel:" + numero if numero else ""
     mail = "mailto:" + quote(d["email"], safe="@") if d["email"] else ""
     carte = "https://www.google.com/maps/dir/?" + urlencode({"api": 1, "destination": adresse}) if adresse else ""
-    # Liens externes seulement sur action de l'utilisateur, aucune requête au chargement.
     actions = (_lien("Appeler", tel, "action appel") + _lien("Itinéraire", carte, "action carte",
                attributs=' rel="noreferrer noopener"') + _lien("Écrire", mail, "action mail"))
     prefixe = "index.html" if page_services else ""
-    nav = f'<a href="{prefixe}#accueil">Accueil</a><a href="{prefixe}#services">Services</a><a href="{prefixe}#photos">Galerie</a><a href="{prefixe}#contact">Contact</a>'
+    nav = f'<a href="{prefixe}#services">Services</a><a href="{prefixe}#photos">Galerie</a><a href="{prefixe}#horaires">Horaires</a><a href="{prefixe}#contact">Contact</a>'
     if multi_pages:
         nav = nav.replace(f'href="{prefixe}#services"', 'href="services.html"')
     header = f'<header class="entete shell"><a class="brand" href="{prefixe}#accueil">{nom}</a><nav aria-label="Navigation principale">{nav}</nav>{_lien("Appeler", tel, "bouton entete-appel")}</header>'
-    services = _services({**d, "services": d["services"][:3]} if multi_pages and not page_services else d, theme, photos, tel, d["email"])
+    services = _services({**d, "services": d["services"][:3]} if multi_pages and not page_services else d, theme, visuels, illustration=illustration)
     services_note = '<p class="note">Exemples de services : à valider avec le client.</p>' if not d["services"] else ""
     titre_services = f'<section class="section" id="services"><h2>Services</h2>{services_note}{services}</section>'
     if multi_pages and not page_services:
         titre_services = titre_services.replace("</section>", '<a class="bouton secondaire tous-services" href="services.html">Voir tous les services</a></section>')
-    horaires = []
-    for i, jour in enumerate(d["horaires"]):
-        if jour is None:
-            label = "À confirmer"
-        elif not jour:
-            label = "Fermé"
-        else:
-            label = " · ".join(f"{a.replace(':', 'h')} – {b.replace(':', 'h')}" for a, b in jour)
-        horaires.append(f'<tr data-jour="{i}"><th scope="row">{JOURS[i]}</th><td>{e(label)}</td></tr>')
-    donnees_horaires = e(json.dumps(d["horaires"], separators=(",", ":")))
+    # Les créneaux saisis mais non confirmés restent dans la fiche privée.
+    # Ils ne sont jamais sérialisés dans une maquette, même masqués en CSS.
+    horaires_publics = d["horaires"] if d["horaires_confirmes"] else [None] * 7
+    lignes = []
+    if d["horaires_confirmes"]:
+        for i, jour in enumerate(horaires_publics):
+            label = "Fermé" if not jour else " · ".join(f"{a.replace(':', 'h')} – {b.replace(':', 'h')}" for a, b in jour)
+            lignes.append(f'<tr data-jour="{i}"><th scope="row">{JOURS[i]}</th><td>{e(label)}</td></tr>')
+    donnees_horaires = e(json.dumps(horaires_publics, separators=(",", ":")))
     confirme = "true" if d["horaires_confirmes"] else "false"
     statut = f'<p id="statut-ouverture" class="statut" role="status" data-confirme="{confirme}" data-horaires="{donnees_horaires}">Horaires à confirmer</p>'
-    note_h = "" if d["horaires_confirmes"] else '<p class="note">Horaires à confirmer · aucune ouverture garantie.</p>'
-    note_a = "" if d["adresse"] else '<small class="note">Adresse à confirmer</small>'
-    note_t = "" if d["telephone"] else '<small class="note">Téléphone à confirmer</small>'
-    note_e = "" if d["email"] else '<small class="note">E-mail à confirmer</small>'
-    coord = f'<dl><dt>Adresse</dt><dd>{e(adresse) if adresse else "Non renseignée"}{note_a}</dd><dt>Téléphone</dt><dd>{e(telephone) if telephone else "Non renseigné"}{note_t}</dd><dt>E-mail</dt><dd>{e(d["email"]) if d["email"] else "Non renseigné"}{note_e}</dd></dl>'
-    images = "".join(_figure(p, galerie=True) for p in photos) if photos else "".join(_figure() for _ in range(3))
+    tableau = (f'<table><caption>Europe/Paris</caption><tbody>{"".join(lignes)}</tbody></table>' if lignes
+               else '<p class="note">Horaires à confirmer</p>')
+    adresse_html = e(adresse) if adresse else "Adresse à confirmer"
+    coord = '<ul class="coordonnees">' + "".join(
+        f'<li><span class="coord-libelle">{e(k)}</span><strong>{e(v)}</strong></li>' if v
+        else f'<li class="note">{e(k)} à confirmer</li>'
+        for k, v in (("Adresse", adresse), ("Téléphone", telephone), ("E-mail", d["email"]))) + '</ul>'
+    images = "".join(_figure(p, galerie=True, illustration=illustration) for p in visuels)
     avis = ""
     if d["avis"]:
         blocs = "".join(f'<blockquote><p>{e(a["texte"])}</p><cite>{e(a["auteur"])}</cite></blockquote>' for a in d["avis"])
@@ -236,21 +272,21 @@ def construire_html(fiche, photos, contenu=None, *, multi_pages=False, page_serv
     else:
         corps = f"""
 <section class="hero" id="accueil"><div class="hero-texte"><p class="metier">{metier}{' · ' + ville if ville else ''}</p>
-<h1>{nom}</h1>{statut}<p class="note">Présentation à valider avec le commerce.</p>
-<div class="hero-actions">{_lien("Appeler", tel, "bouton")}<a class="bouton secondaire" href="#services">Découvrir les services</a></div></div>{_figure(photos[0] if photos else None, hero=True)}</section>
+<h1>{nom}</h1>{statut}<div class="presentation-exemple">{etiquette_presentation}<p>{e(presentation)}</p></div>
+</div>{_figure(visuels[0], hero=True, illustration=illustration)}</section>
 {titre_services}
 <section class="section" id="photos"><h2>Galerie</h2><div class="galerie-grille">{images}</div></section>
-<section class="section acces" id="horaires"><div><h2>Horaires &amp; accès</h2>{note_h}<table><caption>Horaires (Europe/Paris)</caption><tbody>{''.join(horaires)}</tbody></table></div>
-<div class="acces-carte"><h3>Nous trouver</h3><p>{e(adresse) if adresse else "Adresse non renseignée"}{note_a}</p>{_lien("Itinéraire", carte, "bouton secondaire")}</div></section>
+<section class="section" id="horaires"><h2>Horaires &amp; accès</h2><div class="acces"><div class="panneau horaires-panneau"><h3>Horaires</h3>{tableau}</div>
+<div class="panneau acces-carte"><h3>Nous trouver</h3><p class="adresse-ligne">{adresse_html}</p>{_lien("Itinéraire", carte, "bouton secondaire") if carte else ""}</div></div></section>
 {avis}"""
-    visionneuse = ('<dialog id="visionneuse" aria-label="Photo agrandie"><button type="button" class="fermer" aria-label="Fermer la photo">×</button><img alt="Photo fournie par le client"></dialog>' if photos and not page_services else "")
+    visionneuse = ('<dialog id="visionneuse" aria-label="Photo agrandie"><button type="button" class="fermer" aria-label="Fermer la photo">×</button><figure><img alt=""><figcaption class="visionneuse-legende"></figcaption></figure></dialog>' if not page_services else "")
     return f"""<!doctype html>
 <html lang="fr" data-theme="{theme[0]}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy"
 content="default-src 'none'; img-src 'self' file:; style-src 'self' file:; font-src 'self' file:; script-src 'self' file:; base-uri 'none'; form-action 'none'">
 <title>Maquette — {nom}</title><link rel="stylesheet" href="assets/premium.css"><script defer src="assets/premium.js"></script></head>
-<body><div class="preview">{e(BANDEAU)}</div>{header}
-<main class="shell">{corps}<section class="section contact" id="contact"><div><h2>Contact</h2><p>Coordonnées du commerce</p><div class="hero-actions">{_lien("Appeler", tel, "bouton")}{_lien("Écrire", mail, "bouton secondaire")}</div></div>{coord}</section></main>
+<body><div class="preview">{e(BANDEAU)}</div><div class="entete-fond">{header}</div>
+<main class="shell">{corps}<section class="section" id="contact"><h2>Contact</h2><div class="contact"><div>{coord}</div><div class="contact-actions">{_lien("Appeler", tel, "bouton appel-bureau")}{_lien("Écrire", mail, "bouton secondaire ecrire-bureau")}</div></div></section></main>
 <footer class="shell">{nom} · Maquette privée à valider</footer>
 <nav class="barre-mobile" aria-label="Actions rapides">{actions}</nav>
 {visionneuse}

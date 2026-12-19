@@ -45,11 +45,11 @@ prospection_donnees/
         services.html       # uniquement si --multi-pages est activé
 ```
 
-Les coordonnées issues de la prospection restent étiquetées « à confirmer » ; celles renseignées dans `contenu_site.json` doivent être confirmées par le client. Les coordonnées manquantes ne sont jamais inventées. La maquette n'est pas le site officiel. Les images d'illustration sont uniquement des blocs gris, portant chacun la mention **« Photo d'illustration, remplacée par vos photos »**. Aucune photo trouvée sur Internet n'est attribuée au commerce.
+Les adresses, téléphones et horaires de prospection non confirmés sont totalement exclus des maquettes (texte, attributs, liens et données JavaScript). Seules les données confirmées dans `contenu_site.json` peuvent apparaître. À défaut, les mentions « Adresse à confirmer », « Téléphone à confirmer » et « Horaires à confirmer » sont affichées. Les 28 photographies d'ambiance locales (quatre par métier) sont des illustrations, jamais des photos attribuées au commerce ; chaque visuel porte la mention « Photo d’illustration », y compris dans la galerie agrandie. Les sources et la licence figurent dans `assets/PHOTOS-ILLUSTRATION.txt`.
 
 ## Présentation et contenu confirmé
 
-La page unique se compose de l’en-tête, accueil, services, galerie, horaires et accès, avis (masqués si aucun avis fourni), contact. Le thème est adapté à chacun des sept métiers : tons chauds pour les coiffeurs et boulangers, végétal pour les fleuristes, rose poudré pour la beauté, bleu clair pour les opticiens, sombre pour les restaurants et garages. Les titres utilisent Playfair Display, le texte DM Sans, sous SIL Open Font License ; les fichiers et licences sont fournis localement. Pas de CDN, tracker, API cartographique ni formulaire : les liens téléphone, itinéraire et e-mail ne s'activent qu'à la demande de la personne qui consulte. Si une coordonnée manque, l'action correspondante est désactivée. Toute page porte le bandeau « Maquette non officielle · ce site n'est pas en ligne » et la balise noindex (qui ne remplace pas un contrôle d'accès).
+La page unique se compose de l’en-tête, accueil, services, galerie, horaires et accès, avis (masqués si aucun avis fourni), contact. L’accueil privilégie le grand nom, une photo d’ambiance et une présentation étiquetée comme exemple en l’absence de texte confirmé. Les services numérotés suivent une mise en page éditoriale sans boutons répétés. Sur mobile seul le bouton Appeler de la barre fixe est visible. Les trois actions de la barre (Appeler, Itinéraire, Écrire) sont désactivées tant que leurs coordonnées respectives ne sont pas confirmées. La galerie est composée et agrandissable au toucher. Sept palettes adaptées aux métiers, deux familles de polices locales (Playfair Display et DM Sans, SIL Open Font License), photographies WebP locales et chargement différé sous le premier écran. Aucun CDN, tracker, API cartographique ni formulaire. Les liens activés ne déclenchent qu’une action volontaire de la personne qui consulte. Toute page porte le bandeau « Maquette non officielle · ce site n'est pas en ligne » et la balise noindex (qui ne remplace pas un contrôle d'accès).
 
 Pour personnaliser la maquette, ouvrez le fichier privé `contenu_site.json` créé lors de la première génération dans le dossier du commerce. Renseignez seulement des données vérifiées auprès du client ; le générateur ne peut pas vérifier l'authenticité d'un avis ou la validité opérationnelle d'une coordonnée. Voici la structure avec le lundi en deux créneaux, mardi fermé, et les autres jours inconnus (horaires purement illustratifs, non confirmés ; ne pas les recopier comme horaires réels) :
 
@@ -58,6 +58,7 @@ Pour personnaliser la maquette, ouvrez le fichier privé `contenu_site.json` cr�
   "adresse": "",
   "telephone": "",
   "email": "",
+  "presentation": "",
   "horaires_confirmes": false,
   "horaires": [
     [["09:00", "12:00"], ["14:00", "19:00"]],
@@ -73,10 +74,11 @@ Pour personnaliser la maquette, ouvrez le fichier privé `contenu_site.json` cr�
 }
 ```
 
+- Présentation : une phrase éditoriale différente selon le métier est explicitement marquée « Présentation d’exemple · à confirmer ». Après validation par le client, indiquez son texte dans `presentation` (vide par défaut, 500 caractères au maximum).
 - Horaires : du lundi au dimanche ; `null` = inconnu, `[]` = fermé ; chaque créneau est une paire HH:MM. Pour une ouverture de 22 h à 2 h le lendemain, séparer en deux créneaux : 22:00–24:00 et 00:00–02:00. Mettre `horaires_confirmes` à `true` uniquement lorsque **les sept jours** ont été vérifiés. Le statut se met à jour toutes les 15 secondes en Europe/Paris (heure d'été/hiver, pauses et journées fermées). Les exceptions ponctuelles (jours fériés, congés) ne sont pas modélisées : corrigez les horaires ou désactivez leur confirmation en cas de changement.
-- Services : les suggestions par métier restent marquées comme exemples tant qu'aucun contenu confirmé n'est fourni. Renseignez chaque vrai service sous la forme `{"titre":"…","description":"…","points_cles":["…","…","…"]}`. Le bouton ouvre le composeur e-mail avec l'objet du service si l'adresse existe, sinon propose l'appel quand le téléphone est disponible.
+- Services : les suggestions par métier restent marquées comme exemples tant qu'aucun contenu confirmé n'est fourni. Renseignez chaque vrai service sous la forme `{"titre":"…","description":"…","points_cles":["…","…","…"]}`. Les services ne comportent pas de boutons répétitifs.
 - Avis : ajouter uniquement les avis authentiques fournis par le client, avec accord de publication, sous la forme `{"auteur":"…","texte":"…"}`. Sinon laissez la liste vide : la section est masquée.
-- Coordonnées : une valeur renseignée dans le fichier remplace la donnée à confirmer provenant de la fiche. Un e-mail vide ne crée pas de lien artificiel. Aucun message n'est envoyé automatiquement.
+- Coordonnées : seules les valeurs confirmées dans le fichier sont affichées ; les valeurs de prospection restent privées. Un e-mail vide ne crée pas de lien artificiel. Aucun message n'est envoyé automatiquement.
 
 Relancez la génération après modification (ou gardez la surveillance active).
 
@@ -91,7 +93,7 @@ Cette option est réservée à un commerce ayant **au moins six services distinc
 ## Après réception des photos
 
 1. Déposez les fichiers originaux directement dans le dossier `photos_client/` du bon prospect (pas dans `media/`).
-2. Relancez `maquette --prospect IDENTIFIANT`. La maquette choisit automatiquement les photos valides, dans l'ordre alphabétique des noms de fichiers, et abandonne les blocs gris dès qu'au moins une photo valide est disponible. La première photo devient l'image principale ; toutes apparaissent dans la galerie tactile. Les cartes de services reprennent ces photos comme visuels, avec la mention « association au service à confirmer » (aucune association n'est inférée). Pour choisir la première, préfixez son nom par `01-`.
+2. Relancez `maquette --prospect IDENTIFIANT`. La maquette choisit automatiquement les photos valides, dans l'ordre alphabétique des noms de fichiers, et remplace les illustrations et retire leurs fichiers de la maquette dès qu'au moins une photo valide est disponible. La première photo devient l'image principale ; toutes apparaissent dans la galerie tactile. Les présentations de services reprennent ces photos comme visuels, avec la mention « association au service à confirmer » (aucune association n'est inférée). Pour choisir la première, préfixez son nom par `01-`.
 3. Ouvrez ou actualisez `maquette/index.html`. Si vous partagez un aperçu validé, gardez le dossier `maquette/` avec ses sous-dossiers `media/` et `assets/`. Ne partagez pas les originaux ni les autres dossiers privés.
 
 ### Actualisation automatique
@@ -122,6 +124,6 @@ python3 -m playwright install chromium
 REQUIRE_PLAYWRIGHT=1 python3 -m unittest discover -s tests -v
 ```
 
-Les tests Playwright couvrent la barre fixe et les liens (320, 390, 430 et 768 px), les fontes locales, le badge en Europe/Paris (variations saisonnières, pauses, fermetures), le toucher de la galerie et le remplacement des photos. Les tests de contrat contrôlent le noindex, les informations inconnues, les 7 palettes (contrastes de texte ≥ 4,5:1) et le seuil multi-pages. Pour exécuter Chromium depuis une installation existante, renseigner `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. Sans Playwright ou Chromium et sans `REQUIRE_PLAYWRIGHT=1`, les tests navigateur sont explicitement marqués ignorés.
+Les tests Playwright couvrent la barre fixe et les liens (320, 390, 428, 430 et 768 px), l’unicité du bouton Appeler mobile, les sept finitions et leurs contrastes, les fontes locales, le badge en Europe/Paris (variations saisonnières, pauses, fermetures), le toucher de la galerie et le remplacement des photos. Les tests de contrat contrôlent le noindex, les informations inconnues, les 7 palettes (contrastes de texte ≥ 4,5:1) et le seuil multi-pages. Pour exécuter Chromium depuis une installation existante, renseigner `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. Sans Playwright ou Chromium et sans `REQUIRE_PLAYWRIGHT=1`, les tests navigateur sont explicitement marqués ignorés.
 
-Tests de migration SQLite, séparation des établissements homonymes, synchronisation CSV, maquette sans photos et avec photos, correction d'orientation, compression, conservation des originaux, suppression des copies obsolètes, fichiers invalides et liens symboliques, surveillance du dossier, messages pour chaque métier et ligne de devis. Les tests utilisent uniquement des photos fictives créées localement.
+Tests de migration SQLite, séparation des établissements homonymes, synchronisation CSV, maquette sans photos et avec photos, correction d'orientation, compression, conservation des originaux, suppression des copies obsolètes, fichiers invalides et liens symboliques, surveillance du dossier, messages pour chaque métier et ligne de devis. Les tests utilisent les illustrations locales et des photos client fictives créées localement.

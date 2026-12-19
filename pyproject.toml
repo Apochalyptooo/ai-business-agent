@@ -23,4 +23,4 @@ include = ["src", "src.*"]
 namespaces = true
 
 [tool.setuptools.package-data]
-"src.maquette_assets" = ["*.css", "*.js", "*.woff2", "*.txt"]
+"src.maquette_assets" = ["*.css", "*.js", "*.woff2", "*.txt", "*.webp", "*.json"]

@@ -78,6 +78,7 @@
   const dialogue = document.querySelector("#visionneuse");
   if (dialogue && typeof dialogue.showModal === "function") {
     const grande = dialogue.querySelector("img");
+    const legende = dialogue.querySelector(".visionneuse-legende");
     let dernierLien;
     document.querySelectorAll(".agrandir").forEach(lien => {
       lien.addEventListener("click", ev => {
@@ -85,6 +86,8 @@
         ev.preventDefault();
         dernierLien = lien;
         grande.src = lien.href;
+        grande.alt = lien.querySelector("img").alt;
+        legende.textContent = lien.dataset.legende || "";
         dialogue.showModal();
       });
     });
@@ -92,6 +95,8 @@
     dialogue.addEventListener("click", ev => { if (ev.target === dialogue) dialogue.close(); });
     dialogue.addEventListener("close", () => {
       grande.removeAttribute("src");
+      grande.alt = "";
+      legende.textContent = "";
       if (dernierLien) dernierLien.focus();
     });
   }

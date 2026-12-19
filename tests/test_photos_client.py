@@ -81,9 +81,11 @@ class TestMaquettes(unittest.TestCase):
         res = maquettes.generer_maquette(self.stockage, self.id)
         self.assertEqual(res.statut, "à demander")
         html = self.html(res)
-        self.assertEqual(html.count('<span>' + photos_client.MENTION_ILLUSTRATION + '</span>'), 7)
+        self.assertEqual(html.count('<figcaption class="photo-legende">' + photos_client.MENTION_ILLUSTRATION + '</figcaption>'), 8)
+        self.assertEqual(html.count('src="assets/ambiance-'), 8)
+        self.assertEqual(len(list((res.chemin.parent / "assets").glob("ambiance-*.webp"))), 4)
         self.assertIn("Maquette non officielle · ce site n'est pas en ligne", html)
-        self.assertNotIn("<img ", html)
+        self.assertNotIn('class="photo illustration"', html)
         self.assertNotIn('src="https://', html)
         self.assertIn("Adresse à confirmer", html)
         self.assertIn("Salon Fictif", html)
@@ -103,6 +105,7 @@ class TestMaquettes(unittest.TestCase):
         self.assertEqual(self.statut(), "reçues")
         self.assertEqual(res.nombre, 1)
         self.assertNotIn(photos_client.MENTION_ILLUSTRATION, html)
+        self.assertFalse(list((res.chemin.parent / "assets").glob("ambiance-*.webp")))
         self.assertEqual(html.count('src="media/'), 5)
         self.assertIn('id="visionneuse"', html)
         self.assertIn("Photo fournie par le client", html)
@@ -117,7 +120,8 @@ class TestMaquettes(unittest.TestCase):
         # La photo de ce salon n'est pas réutilisée par l'autre malgré son nom identique.
         self.assertEqual(self.statut(self.c2.identifiant), "à demander")
         autre = maquettes.generer_maquette(self.stockage, self.c2.identifiant)
-        self.assertNotIn("<img ", self.html(autre))
+        self.assertNotIn('src="media/', self.html(autre))
+        self.assertIn('src="assets/ambiance-', self.html(autre))
 
     def test_statut_persistant_et_csv_actualise(self):
         photo(self.dossier / "interieur.png")
@@ -188,7 +192,8 @@ class TestMaquettes(unittest.TestCase):
         r = maquettes.generer_maquette(self.stockage, self.id)
         self.assertEqual(r.statut, "à demander")
         self.assertTrue(any("lien symbolique" in x for x in r.avertissements))
-        self.assertNotIn("<img ", self.html(r))
+        self.assertNotIn('src="media/', self.html(r))
+        self.assertIn('src="assets/ambiance-', self.html(r))
 
     def test_lien_symbolique_dossier_refuse(self):
         autre = photos_client.dossier_photos(self.racine, self.c2.identifiant)
