@@ -1,7 +1,8 @@
 """Maquette HTML privée, demande de photos et surveillance locale."""
 import argparse
 from dataclasses import dataclass
-from html import escape
+from importlib import resources
+import json
 import os
 from pathlib import Path
 import sys
@@ -9,9 +10,10 @@ import tempfile
 import time
 
 from src.photos_client import (
-    MENTION_ILLUSTRATION, dossier_photos, dossier_maquette, dossier_media,
+    dossier_photos, dossier_maquette, dossier_media, _repertoire, _lire_fichier,
     examiner_photos, nettoyer_media, signature_dossier,
 )
+from src.maquette_premium import construire_html, modele_contenu, valider_contenu, MIN_SERVICES
 from src.prospection_locale.modeles import normaliser
 from src.prospection_locale.stockage import Stockage
 
@@ -94,101 +96,45 @@ def message_photos(nom, metier):
     )
 
 
-CSS = """
-:root{color-scheme:light;--fond:#f5f4f1;--texte:#242826;--muted:#6b706c;
---accent:#33534a;--trait:#deded8;--gris:#e1e3e1}
-*{box-sizing:border-box}
-body{margin:0;background:var(--fond);color:var(--texte);font:16px/1.6 system-ui,sans-serif}
-.preview{background:#242826;color:#fff;text-align:center;padding:10px 18px;font-size:.81rem;letter-spacing:.02em}
-.shell{width:min(1120px,100% - 40px);margin:auto}
-header{display:flex;justify-content:space-between;align-items:center;padding:24px 0;border-bottom:1px solid var(--trait);gap:18px}
-.brand{font-weight:750;font-size:1.04rem;overflow-wrap:anywhere}
-nav{display:flex;gap:22px;flex-wrap:wrap;font-size:.86rem}
-a{color:inherit;text-decoration:none}
-a:hover{text-decoration:underline}
-.hero{display:grid;grid-template-columns:1fr 1.05fr;gap:48px;align-items:center;padding:56px 0}
-.eyebrow{font-size:.84rem;letter-spacing:.07em;color:var(--accent);font-weight:700;text-transform:uppercase}
-h1{font-size:clamp(2.4rem,6vw,4.2rem);line-height:1.08;letter-spacing:-.05em;margin:12px 0 22px;overflow-wrap:anywhere}
-h2{font-size:clamp(1.7rem,3vw,2.4rem);line-height:1.15;letter-spacing:-.035em;margin:0 0 20px}
-p{margin:0 0 16px}.muted{color:var(--muted)}
-.button{display:inline-block;background:var(--accent);color:white;padding:13px 20px;border-radius:4px;font-weight:650;margin-top:12px}
-figure{margin:0;min-width:0}
-.photo{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;border-radius:8px;background:var(--gris)}
-.hero .photo{aspect-ratio:5/4}
-.illustration{display:grid;place-items:center;padding:18px;text-align:center;color:#414744;border:1px solid #c9ceca;
-background:#e2e4e2}
-.illustration span{display:block;font-size:.82rem;font-weight:600;max-width:230px;line-height:1.45}
-section.galerie{padding:24px 0 58px;border-bottom:1px solid var(--trait)}
-.grille{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-figcaption{font-size:.76rem;color:var(--muted);margin:7px 0 0}
-.contact{padding:42px 0;display:grid;grid-template-columns:1fr 1fr;gap:24px}
-.contact dl{margin:0}.contact dt{font-weight:650;margin-top:12px}.contact dd{margin:0;overflow-wrap:anywhere}
-footer{border-top:1px solid var(--trait);font-size:.83rem;padding:20px 0;color:var(--muted)}
-@media(max-width:700px){.shell{width:calc(100% - 28px)} header{align-items:flex-start;padding:20px 0}
-nav{gap:12px}.hero{grid-template-columns:1fr;gap:22px;padding:32px 0}
-.grille{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.contact{grid-template-columns:1fr}}
-@media(max-width:400px){.grille{grid-template-columns:1fr}}
-"""
-
-
-def _figure(photo=None, *, hero=False):
-    if photo is None:
-        return (f'<figure><div class="photo illustration" role="img" '
-                f'aria-label="{escape(MENTION_ILLUSTRATION, quote=True)}">'
-                f'<span>{escape(MENTION_ILLUSTRATION)}</span></div></figure>')
-    src = escape("media/" + photo.nom, quote=True)
-    chargement = "" if hero else ' loading="lazy"'
-    return (
-        f'<figure><img class="photo" src="{src}" width="{photo.largeur}" height="{photo.hauteur}" '
-        f'alt="Photo fournie par le client"{chargement} decoding="async">'
-        '<figcaption>Photo fournie par le client</figcaption></figure>'
-    )
-
-
-def construire_html(fiche, photos):
-    nom = escape(fiche["nom"])
-    metier = escape(fiche["metier"])
-    ville = escape(fiche.get("ville") or "")
-    adresse = escape(fiche.get("adresse") or "À confirmer")
-    telephone = escape(fiche.get("telephone") or "À confirmer")
-    # Si des photos valides sont reçues, aucun visuel de remplissage ne remplace
-    # un cliché manquant. Les photos réelles sont montrées autant qu'il y en a.
-    hero = _figure(photos[0], hero=True) if photos else _figure()
-    galerie = "".join(_figure(p) for p in photos[1:]) if photos else "".join(_figure() for _ in range(3))
-    section_galerie = (
-        f'<section class="galerie" id="photos"><h2>En images</h2><div class="grille">{galerie}</div></section>'
-        if galerie else ""
-    )
-    lien_galerie = '<a href="#photos">Photos</a>' if galerie else ""
-    localisation = f" · {ville}" if ville else ""
-    return f"""<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy"
-content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Maquette — {nom}</title><style>{CSS}</style></head>
-<body><div class="preview">Maquette privée · non publiée · à valider</div>
-<div class="shell">
-<header><div class="brand">{nom}</div><nav>{lien_galerie}<a href="#contact">Contact</a></nav></header>
-<main><section class="hero"><div><p class="eyebrow">{metier}{localisation}</p>
-<h1>{nom}</h1><p class="muted">Présentation du commerce à compléter et à valider avec le client.</p>
-<a class="button" href="#contact">Coordonnées</a></div>{hero}</section>
-{section_galerie}
-<section class="contact" id="contact"><div><h2>Nous trouver</h2>
-<p class="muted">Informations à confirmer avant publication.</p></div>
-<dl><dt>Adresse</dt><dd>{adresse}</dd><dt>Téléphone</dt><dd>{telephone}</dd></dl></section>
-</main><footer>{nom} — projet de site vitrine à valider.</footer></div></body></html>
-"""
-
-
 def _ecrire_atomique(chemin, texte):
     fd, temporaire = tempfile.mkstemp(prefix=".brouillon-", dir=chemin.parent)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(texte)
+        with os.fdopen(fd, "wb") as f:
+            f.write(texte.encode("utf-8") if isinstance(texte, str) else texte)
         os.replace(temporaire, chemin)
     finally:
         if os.path.exists(temporaire):
             os.unlink(temporaire)
+
+
+def _fichier_contenu(dossier):
+    chemin = dossier / "contenu_site.json"
+    if chemin.is_symlink():
+        raise ValueError("Le fichier de contenu ne peut pas être un lien symbolique.")
+    if not chemin.exists():
+        _ecrire_atomique(chemin, json.dumps(modele_contenu(), ensure_ascii=False, indent=2) + "\n")
+    return chemin
+
+
+def _lire_contenu(chemin):
+    try:
+        donnees = _lire_fichier(chemin)
+        if len(donnees) > 256_000:
+            raise ValueError("Fichier de contenu trop volumineux (256 ko maximum).")
+        return valider_contenu(json.loads(donnees.decode("utf-8")))
+    except (UnicodeError, json.JSONDecodeError) as e:
+        raise ValueError("contenu_site.json invalide : vérifiez la syntaxe JSON.") from e
+
+
+def _copier_assets(maquette):
+    repertoire = _repertoire(maquette, "assets")
+    for fichier in resources.files("src.maquette_assets").iterdir():
+        if fichier.name.endswith((".css", ".js", ".woff2", ".txt")):
+            cible = repertoire / fichier.name
+            brut = fichier.read_bytes()
+            # Remplacer atomiquement un lien éventuel au lieu de le suivre.
+            if cible.is_symlink() or not cible.is_file() or cible.read_bytes() != brut:
+                _ecrire_atomique(cible, brut)
 
 
 @dataclass
@@ -199,9 +145,11 @@ class Maquette:
     statut: str
     nombre: int
     avertissements: list[str]
+    contenu: Path
+    page_services: Path | None = None
 
 
-def generer_maquette(stockage, identifiant):
+def generer_maquette(stockage, identifiant, *, multi_pages=False):
     fiche = stockage.fiche_prospect(identifiant)
     if fiche is None:
         raise ValueError("Prospect introuvable. Utilisez maquette --liste.")
@@ -210,6 +158,10 @@ def generer_maquette(stockage, identifiant):
     photos = dossier_photos(racine, identifiant)
     maquette = dossier_maquette(racine, identifiant)
     media = dossier_media(racine, identifiant)
+    contenu = _fichier_contenu(maquette.parent)
+    donnees = _lire_contenu(contenu)
+    if multi_pages and len(donnees["services"]) < MIN_SERVICES:
+        raise ValueError(f"Le mode multi-pages exige au moins {MIN_SERVICES} services distincts confirmés.")
     inventaire = examiner_photos(photos, media=media)
     stockage.definir_statut_photos(identifiant, inventaire.statut)
     if inventaire.nombre and not inventaire.photos:
@@ -217,35 +169,53 @@ def generer_maquette(stockage, identifiant):
         raise OSError("Photos reçues, mais aucune copie web n’a pu être créée.")
     html = maquette / "index.html"
     demande = maquette.parent / "demande_photos.txt"
-    _ecrire_atomique(html, construire_html(fiche, inventaire.photos))
+    _copier_assets(maquette)
+    page_services = maquette / "services.html"
+    accueil = construire_html(fiche, inventaire.photos, donnees, multi_pages=multi_pages)
+    if multi_pages:
+        _ecrire_atomique(page_services, construire_html(fiche, inventaire.photos, donnees,
+                                                       multi_pages=True, page_services=True))
+    else:
+        page_services.unlink(missing_ok=True)
+    _ecrire_atomique(html, accueil)
     _ecrire_atomique(demande, message_photos(fiche["nom"], fiche["metier"]))
     nettoyer_media(media, inventaire.photos)
     stockage.exporter_derniere_execution()
-    return Maquette(html, photos, demande, inventaire.statut, inventaire.nombre, inventaire.avertissements)
+    return Maquette(html, photos, demande, inventaire.statut, inventaire.nombre, inventaire.avertissements,
+                    contenu, page_services if multi_pages else None)
 
 
 def _afficher(resultat):
     print(f"Photos client : {resultat.statut} ({resultat.nombre} photo(s) valide(s)).")
     print(f"Dossier de dépôt : {resultat.repertoire_photos}")
     print(f"Maquette locale : {resultat.chemin}")
+    print(f"Fiche à compléter avec le client : {resultat.contenu}")
+    if resultat.page_services:
+        print(f"Page services : {resultat.page_services}")
     print(f"Message à relire et copier : {resultat.demande}")
     for erreur in resultat.avertissements:
         print("Attention : " + erreur)
 
 
-def surveiller(stockage, identifiant, *, attendre=time.sleep, intervalle=2, signaler=_afficher):
+def surveiller(stockage, identifiant, *, attendre=time.sleep, intervalle=2, signaler=_afficher, multi_pages=False):
     """Générer, puis régénérer automatiquement lorsque le dossier change."""
     fiche = stockage.fiche_prospect(identifiant)
     if fiche is None:
         raise ValueError("Prospect introuvable.")
     identifiant = fiche["id"]
     dossier = dossier_photos(stockage.chemin.parent, identifiant)
+    contenu = _fichier_contenu(dossier.parent)
     precedente = None
     while True:
-        signature = signature_dossier(dossier)
+        try:
+            s = contenu.lstat()
+            signature_contenu = (s.st_size, s.st_mtime_ns, s.st_ino, s.st_mode)
+        except FileNotFoundError:
+            signature_contenu = None
+        signature = (signature_dossier(dossier), signature_contenu)
         if signature != precedente:
             try:
-                resultat = generer_maquette(stockage, identifiant)
+                resultat = generer_maquette(stockage, identifiant, multi_pages=multi_pages)
             except (OSError, ValueError) as e:
                 print(f"Maquette non actualisée : {e}. Nouvel essai au prochain contrôle.")
             else:
@@ -257,15 +227,16 @@ def surveiller(stockage, identifiant, *, attendre=time.sleep, intervalle=2, sign
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(description="Maquettes privées et photos fournies par les clients.")
+    p = argparse.ArgumentParser(description="Maquettes premium privées et photos fournies par les clients.")
     groupe = p.add_mutually_exclusive_group(required=True)
     groupe.add_argument("--liste", action="store_true", help="Lister les prospects et dossiers photos")
     groupe.add_argument("--prospect", help="Identifiant du prospect ou préfixe unique (8 caractères minimum)")
     p.add_argument("--dossier", type=Path, default=Path("prospection_donnees"), help="Dossier privé de prospection")
     p.add_argument("--surveiller", action="store_true", help="Régénérer automatiquement après ajout/suppression de photos")
+    p.add_argument("--multi-pages", action="store_true", help=f"Page de services séparée (au moins {MIN_SERVICES} services confirmés)")
     a = p.parse_args(argv)
-    if a.surveiller and not a.prospect:
-        p.error("--surveiller exige --prospect")
+    if (a.surveiller or a.multi_pages) and not a.prospect:
+        p.error("--surveiller et --multi-pages exigent --prospect")
     fichier = a.dossier / "prospection.sqlite3"
     if not fichier.is_file():
         print("Base de prospection introuvable. Lancez d’abord la commande prospection.")
@@ -281,9 +252,9 @@ def main(argv=None):
                 print(f"{f['id']} | {f['nom']} | {f['metier']} | {f['photos_client']} | {f['dossier_photos']}")
         elif a.surveiller:
             print("Surveillance active. Déposez les photos dans le dossier indiqué ; Ctrl+C pour arrêter.")
-            surveiller(stockage, a.prospect)
+            surveiller(stockage, a.prospect, multi_pages=a.multi_pages)
         else:
-            resultat = generer_maquette(stockage, a.prospect)
+            resultat = generer_maquette(stockage, a.prospect, multi_pages=a.multi_pages)
             _afficher(resultat)
             print("\n" + resultat.demande.read_text(encoding="utf-8"))
             print("Brouillon uniquement. Aucun message envoyé.")

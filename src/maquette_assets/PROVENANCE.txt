@@ -1,0 +1,5 @@
+Polices locales WOFF2 (sous-ensemble latin, couvrant le français, fallback système pour les autres scripts).
+Distribuées sans modification à partir des paquets Fontsource :
+- @fontsource/playfair-display 5.3.1, files/playfair-display-latin-400-normal.woff2
+- @fontsource/dm-sans 5.3.1, files/dm-sans-latin-{400,700}-normal.woff2
+Licences SIL OFL 1.1 : OFL-Playfair-Display.txt et OFL-DM-Sans.txt.
