@@ -31,7 +31,7 @@ class TestContrat(unittest.TestCase):
     def test_informations_manquantes(self):
         html = unescape(premium.construire_html({"nom": "Test", "metier": "Coiffeur"}, []))
         for note in (premium.BANDEAU, photos_client.MENTION_ILLUSTRATION, "Service d’exemple · à confirmer",
-                     "Horaires à confirmer", "Adresse à confirmer", "Téléphone à confirmer", "E-mail à confirmer"):
+                     "Horaires à confirmer", "Adresse à confirmer", "Téléphone à confirmer", "E-mail à confirmer", "Présentation d’exemple · à confirmer"):
             self.assertIn(note, html)
         self.assertIn('content="noindex,nofollow"', html)
         self.assertNotIn('id="avis"', html)
@@ -101,11 +101,27 @@ class TestContrat(unittest.TestCase):
             # Blanc #fff par défaut pour texte sur accent.
             for a, b in ((valeurs["text"], valeurs["bg"]), (valeurs["text"], valeurs["surface"]),
                          (valeurs["muted"], valeurs["bg"]), (valeurs["muted"], valeurs["surface"]),
-                         (valeurs["accent"], valeurs["bg"]), (valeurs["accent"], valeurs["surface"]), (valeurs["accent"], valeurs.get("on", "ffffff"))):
+                         (valeurs["accent"], valeurs["bg"]), (valeurs["accent"], valeurs["surface"]), (valeurs["accent"], valeurs.get("on", "ffffff")),
+                         (valeurs["placeholdertext"], valeurs["wash"]), (valeurs["placeholdertext"], valeurs["washdeep"])):
                 with self.subTest(theme=theme, a=a, b=b):
                     self.assertGreaterEqual(contraste(a, b), 4.5)
             self.assertEqual(html.count('class="service"'), 3)
         self.assertEqual(len(themes), 7)
+        self.assertEqual(len(set(premium.PRESENTATIONS_EXEMPLES.values())), 7)
+
+    def test_presentation_confirmee_et_actions_sources(self):
+        html = unescape(premium.construire_html(FICHE, [], {"presentation": "Une description approuvée <test>."}))
+        self.assertIn("Une description approuvée <test>.", html)
+        self.assertNotIn("Présentation d’exemple", html)
+        # Coordonnées de la prospection non confirmées : mentions jusque dans les actions.
+        self.assertRegex(html, r'class="action appel"[^>]+>Appeler<small class="action-note">À confirmer</small>')
+        self.assertRegex(html, r'class="action carte"[^>]+>Itinéraire<small class="action-note">À confirmer</small>')
+        brut = premium.construire_html(FICHE, [], {"presentation": "<script>alert(1)</script>"})
+        self.assertNotIn("<script>alert", brut)
+        self.assertIn("&lt;script&gt;", brut)
+        self.assertNotIn("action-note", premium.construire_html(FICHE, [], CONTENU))
+        with self.assertRaises(ValueError):
+            premium.valider_contenu({"presentation": 123})
 
     def test_multi_pages(self):
         with self.assertRaisesRegex(ValueError, "6 services"):
@@ -228,6 +244,55 @@ class TestNavigateur(unittest.TestCase):
         self.assertFalse(any(u.startswith(("http://", "https://")) for u in self.requetes))
         self.assertEqual(self.page.locator("form").count(), 0)
         self.assertEqual(self.page.locator('meta[name=robots]').get_attribute("content"), "noindex,nofollow")
+
+    def test_accueil_mobile_epure(self):
+        self.ouvrir()
+        for largeur in (320, 390, 428, 768):
+            self.page.set_viewport_size({"width": largeur, "height": 926})
+            self.page.evaluate("window.scrollTo(0, 0)")
+            self.assertTrue(self.page.locator(".barre-mobile .appel").is_visible())
+            self.assertFalse(self.page.locator(".entete-appel").is_visible())
+            self.assertFalse(self.page.locator(".entete .brand").is_visible())
+            self.assertEqual(self.page.locator('a[href^="tel:"]:visible').count(), 1)
+            self.assertEqual(self.page.locator("h1:visible").count(), 1)
+            self.assertTrue(self.page.locator(".presentation-label").is_visible())
+            self.assertIn("à confirmer", self.page.locator(".presentation-label").inner_text())
+            self.assertIn("Photo d'illustration", self.page.locator(".hero .illustration").inner_text())
+            bloc = self.page.locator(".hero .illustration").bounding_box()
+            self.assertGreaterEqual(bloc["width"] / bloc["height"], 2.3)
+            self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), largeur)
+        self.page.set_viewport_size({"width": 1280, "height": 900})
+        self.assertTrue(self.page.locator(".entete-appel").is_visible())
+        self.assertFalse(self.page.locator(".barre-mobile").is_visible())
+
+    def test_finitions_7_metiers_sur_mobile(self):
+        dossier = self.r.chemin.parent
+        themes, palettes = set(), set()
+        for libelle in sorted({v[0] for v in modeles.METIERS.values()}):
+            with self.subTest(metier=libelle):
+                self.r.chemin.write_text(premium.construire_html({**FICHE, "metier": libelle}, []))
+                self.page.set_viewport_size({"width": 428, "height": 926})
+                self.ouvrir()
+                themes.add(self.page.locator("html").get_attribute("data-theme"))
+                palettes.add(self.page.locator(".hero .illustration").evaluate("el => getComputedStyle(el).backgroundImage"))
+                self.assertEqual(self.page.locator('a[href^="tel:"]:visible').count(), 1)
+                self.assertEqual(self.page.locator(".service").count(), 3)
+                for service in self.page.locator(".service").all():
+                    self.assertEqual(service.locator("li").count(), 3)
+                    self.assertTrue(service.locator(".contact-mobile").is_visible())
+                self.assertTrue(self.page.locator(".horaires-panneau").is_visible())
+                self.assertTrue(self.page.locator(".acces-carte").is_visible())
+                self.assertTrue(self.page.locator(".presentation-label").is_visible())
+                self.assertLess(self.page.locator(".hero .illustration").bounding_box()["height"], 180)
+                self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), 428)
+                self.assertFalse(any(u.startswith(("http://", "https://")) for u in self.requetes))
+                self.page.locator("#contact").scroll_into_view_if_needed()
+                self.assertTrue(self.page.locator(".preview").is_visible())
+                self.assertEqual(self.page.locator('a[href^="tel:"]:visible').count(), 1)
+                self.assertEqual(self.page.locator("img").count(), 0)
+        self.assertEqual(len(themes), 7)
+        self.assertEqual(len(palettes), 7)
+        self.assertEqual(self.erreurs, [])
 
     def test_horaires_dynamique_et_jour_paris(self):
         self.confirmer()

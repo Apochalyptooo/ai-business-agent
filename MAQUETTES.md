@@ -49,7 +49,7 @@ Les coordonnées issues de la prospection restent étiquetées « à confirmer �
 
 ## Présentation et contenu confirmé
 
-La page unique se compose de l’en-tête, accueil, services, galerie, horaires et accès, avis (masqués si aucun avis fourni), contact. Le thème est adapté à chacun des sept métiers : tons chauds pour les coiffeurs et boulangers, végétal pour les fleuristes, rose poudré pour la beauté, bleu clair pour les opticiens, sombre pour les restaurants et garages. Les titres utilisent Playfair Display, le texte DM Sans, sous SIL Open Font License ; les fichiers et licences sont fournis localement. Pas de CDN, tracker, API cartographique ni formulaire : les liens téléphone, itinéraire et e-mail ne s'activent qu'à la demande de la personne qui consulte. Si une coordonnée manque, l'action correspondante est désactivée. Toute page porte le bandeau « Maquette non officielle · ce site n'est pas en ligne » et la balise noindex (qui ne remplace pas un contrôle d'accès).
+La page unique se compose de l’en-tête, accueil, services, galerie, horaires et accès, avis (masqués si aucun avis fourni), contact. L’en-tête mobile ne répète pas le nom ou le bouton Appeler ; seule la barre fixe appelle, y compris au défilement. Les actions dont les coordonnées sont issues de la prospection portent « À confirmer ». Les visuels manquants sont des aplats décoratifs plus compacts, colorés selon le métier et explicitement étiquetés. Les services, horaires, accès et coordonnées sont présentés en cartes. Le thème est adapté à chacun des sept métiers : tons chauds pour les coiffeurs et boulangers, végétal pour les fleuristes, rose poudré pour la beauté, bleu clair pour les opticiens, sombre pour les restaurants et garages. Les titres utilisent Playfair Display, le texte DM Sans, sous SIL Open Font License ; les fichiers et licences sont fournis localement. Pas de CDN, tracker, API cartographique ni formulaire : les liens téléphone, itinéraire et e-mail ne s'activent qu'à la demande de la personne qui consulte. Si une coordonnée manque, l'action correspondante est désactivée. Toute page porte le bandeau « Maquette non officielle · ce site n'est pas en ligne » et la balise noindex (qui ne remplace pas un contrôle d'accès).
 
 Pour personnaliser la maquette, ouvrez le fichier privé `contenu_site.json` créé lors de la première génération dans le dossier du commerce. Renseignez seulement des données vérifiées auprès du client ; le générateur ne peut pas vérifier l'authenticité d'un avis ou la validité opérationnelle d'une coordonnée. Voici la structure avec le lundi en deux créneaux, mardi fermé, et les autres jours inconnus (horaires purement illustratifs, non confirmés ; ne pas les recopier comme horaires réels) :
 
@@ -58,6 +58,7 @@ Pour personnaliser la maquette, ouvrez le fichier privé `contenu_site.json` cr�
   "adresse": "",
   "telephone": "",
   "email": "",
+  "presentation": "",
   "horaires_confirmes": false,
   "horaires": [
     [["09:00", "12:00"], ["14:00", "19:00"]],
@@ -73,6 +74,7 @@ Pour personnaliser la maquette, ouvrez le fichier privé `contenu_site.json` cr�
 }
 ```
 
+- Présentation : une phrase éditoriale différente selon le métier est explicitement marquée « Présentation d’exemple · à confirmer ». Après validation par le client, indiquez son texte dans `presentation` (vide par défaut, 500 caractères au maximum).
 - Horaires : du lundi au dimanche ; `null` = inconnu, `[]` = fermé ; chaque créneau est une paire HH:MM. Pour une ouverture de 22 h à 2 h le lendemain, séparer en deux créneaux : 22:00–24:00 et 00:00–02:00. Mettre `horaires_confirmes` à `true` uniquement lorsque **les sept jours** ont été vérifiés. Le statut se met à jour toutes les 15 secondes en Europe/Paris (heure d'été/hiver, pauses et journées fermées). Les exceptions ponctuelles (jours fériés, congés) ne sont pas modélisées : corrigez les horaires ou désactivez leur confirmation en cas de changement.
 - Services : les suggestions par métier restent marquées comme exemples tant qu'aucun contenu confirmé n'est fourni. Renseignez chaque vrai service sous la forme `{"titre":"…","description":"…","points_cles":["…","…","…"]}`. Le bouton ouvre le composeur e-mail avec l'objet du service si l'adresse existe, sinon propose l'appel quand le téléphone est disponible.
 - Avis : ajouter uniquement les avis authentiques fournis par le client, avec accord de publication, sous la forme `{"auteur":"…","texte":"…"}`. Sinon laissez la liste vide : la section est masquée.
@@ -122,6 +124,6 @@ python3 -m playwright install chromium
 REQUIRE_PLAYWRIGHT=1 python3 -m unittest discover -s tests -v
 ```
 
-Les tests Playwright couvrent la barre fixe et les liens (320, 390, 430 et 768 px), les fontes locales, le badge en Europe/Paris (variations saisonnières, pauses, fermetures), le toucher de la galerie et le remplacement des photos. Les tests de contrat contrôlent le noindex, les informations inconnues, les 7 palettes (contrastes de texte ≥ 4,5:1) et le seuil multi-pages. Pour exécuter Chromium depuis une installation existante, renseigner `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. Sans Playwright ou Chromium et sans `REQUIRE_PLAYWRIGHT=1`, les tests navigateur sont explicitement marqués ignorés.
+Les tests Playwright couvrent la barre fixe et les liens (320, 390, 428, 430 et 768 px), l’unicité du bouton Appeler mobile, les sept finitions et leurs contrastes, les fontes locales, le badge en Europe/Paris (variations saisonnières, pauses, fermetures), le toucher de la galerie et le remplacement des photos. Les tests de contrat contrôlent le noindex, les informations inconnues, les 7 palettes (contrastes de texte ≥ 4,5:1) et le seuil multi-pages. Pour exécuter Chromium depuis une installation existante, renseigner `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. Sans Playwright ou Chromium et sans `REQUIRE_PLAYWRIGHT=1`, les tests navigateur sont explicitement marqués ignorés.
 
 Tests de migration SQLite, séparation des établissements homonymes, synchronisation CSV, maquette sans photos et avec photos, correction d'orientation, compression, conservation des originaux, suppression des copies obsolètes, fichiers invalides et liens symboliques, surveillance du dossier, messages pour chaque métier et ligne de devis. Les tests utilisent uniquement des photos fictives créées localement.
