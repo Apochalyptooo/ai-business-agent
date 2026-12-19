@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-business-agent"
+version = "0.2.0"
+description = "Assistant local de prospection commerciale"
+requires-python = ">=3.10"
+
+[project.scripts]
+prospection = "src.prospection_locale.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src", "src.*"]
+namespaces = true

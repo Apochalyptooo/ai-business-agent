@@ -19,6 +19,14 @@ Un menu interactif en français, en ligne de commande, avec huit choix :
 
 Les quatre premières fonctions utilisent des exemples locaux. L'option 7 interroge un annuaire public et l'option 8 permet une génération IA facultative. Le programme ne publie rien tout seul : chaque texte doit être relu et adapté avant publication.
 
+## Nouveau module : Prospection locale (commande dédiée)
+
+```bash
+./prospection --ville "Orléans" --metier "coiffeur" --limite 20
+```
+
+Recherche OpenStreetMap et registre public, dédoublonnage prudent, audit des sites, score et défauts, CSV classé, SQLite et reprise après interruption. Google Places et l'IA sont facultatifs et ne nécessitent aucune clé par défaut. Voir le [guide complet](PROSPECTION.md), notamment les limites de fiabilité et de stockage des données Google. L'option 7 du menu historique reste disponible pour la recherche simple par code postal.
+
 ## Prospection en France
 
 Choisissez 7, puis une activité (boulangerie, coiffure ou restauration traditionnelle) et un code postal. Le programme interroge [l’API Recherche d’entreprises](https://recherche-entreprises.api.gouv.fr/docs/) sans clé. Seule la première page de dix entreprises maximum est examinée. Le filtre d’activité porte sur l’entreprise puis sur chaque établissement. Des commerces peuvent donc manquer.
