@@ -13,7 +13,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError, features
 
 A_DEMANDER = "à demander"
 RECUES = "reçues"
-MENTION_ILLUSTRATION = "Photo d'illustration, remplacée par vos photos"
+MENTION_ILLUSTRATION = "Photo d’illustration"
 MAX_OCTETS = 30 * 1024 * 1024
 MAX_PIXELS = 60_000_000
 MAX_PHOTOS = 30

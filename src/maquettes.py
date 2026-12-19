@@ -13,7 +13,7 @@ from src.photos_client import (
     dossier_photos, dossier_maquette, dossier_media, _repertoire, _lire_fichier,
     examiner_photos, nettoyer_media, signature_dossier,
 )
-from src.maquette_premium import construire_html, modele_contenu, valider_contenu, MIN_SERVICES
+from src.maquette_premium import construire_html, modele_contenu, valider_contenu, MIN_SERVICES, photos_ambiance
 from src.prospection_locale.modeles import normaliser
 from src.prospection_locale.stockage import Stockage
 
@@ -126,15 +126,21 @@ def _lire_contenu(chemin):
         raise ValueError("contenu_site.json invalide : vérifiez la syntaxe JSON.") from e
 
 
-def _copier_assets(maquette):
+def _copier_assets(maquette, metier, *, illustrations):
     repertoire = _repertoire(maquette, "assets")
+    selection = {p.nom for p in photos_ambiance(metier)} if illustrations else set()
     for fichier in resources.files("src.maquette_assets").iterdir():
-        if fichier.name.endswith((".css", ".js", ".woff2", ".txt")):
+        if fichier.name.endswith((".css", ".js", ".woff2", ".txt")) or fichier.name in selection:
             cible = repertoire / fichier.name
             brut = fichier.read_bytes()
             # Remplacer atomiquement un lien éventuel au lieu de le suivre.
             if cible.is_symlink() or not cible.is_file() or cible.read_bytes() != brut:
                 _ecrire_atomique(cible, brut)
+    # Une maquette ayant reçu des photos client ne conserve pas les anciens
+    # visuels stock dans ses ressources déployables.
+    for ancien in repertoire.glob("ambiance-*.webp"):
+        if ancien.name not in selection and (ancien.is_file() or ancien.is_symlink()):
+            ancien.unlink()
 
 
 @dataclass
@@ -169,7 +175,7 @@ def generer_maquette(stockage, identifiant, *, multi_pages=False):
         raise OSError("Photos reçues, mais aucune copie web n’a pu être créée.")
     html = maquette / "index.html"
     demande = maquette.parent / "demande_photos.txt"
-    _copier_assets(maquette)
+    _copier_assets(maquette, fiche["metier"], illustrations=not inventaire.photos)
     page_services = maquette / "services.html"
     accueil = construire_html(fiche, inventaire.photos, donnees, multi_pages=multi_pages)
     if multi_pages:
