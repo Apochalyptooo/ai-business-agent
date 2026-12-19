@@ -43,13 +43,24 @@ THEMES = {
         ("Verres", "Échanger sur les besoins visuels.", ["Usage", "Correction", "Options"]),
         ("Ajustement", "Préparer un ajustement de lunettes.", ["Confort", "Tenue", "Conseil"])]),
 }
+# Texte de démonstration éditorial, explicitement non validé par le commerce.
+PRESENTATIONS_EXEMPLES = {
+    "coiffeur": "Une parenthèse pour soi, pour une coiffure qui vous ressemble.",
+    "boulangerie": "Une invitation à découvrir les pains, les gourmandises et les idées du jour.",
+    "restaurant": "Un moment à table, à partager selon vos envies.",
+    "fleuriste": "Des idées fleuries pour vos moments du quotidien et vos occasions.",
+    "beaute": "Un moment de détente et de beauté, à découvrir selon vos envies.",
+    "garage": "Échangez sur les besoins de votre véhicule et préparez votre prochaine visite.",
+    "opticien": "Découvrez des idées de lunettes adaptées à votre style et à vos besoins.",
+}
+
 DEFAUT = ("opticien", [
     ("Prestations", "Présenter les services.", ["Besoins", "Choix", "Devis"])])
 
 
 def modele_contenu():
     # null = jour non renseigné (donc non confirmé), [] = fermé.
-    return {"adresse": "", "telephone": "", "email": "", "horaires_confirmes": False,
+    return {"adresse": "", "telephone": "", "email": "", "presentation": "", "horaires_confirmes": False,
             "horaires": [None for _ in JOURS], "services": [], "avis": []}
 
 
@@ -85,6 +96,7 @@ def valider_contenu(brut):
     d = {**modele_contenu(), **brut}
     for k in ("adresse", "telephone", "email"):
         d[k] = _texte(d[k], k, 300, vide=True)
+    d["presentation"] = _texte(d["presentation"], "Présentation", 500, vide=True)
     if d["telephone"] and not telephone_lien(d["telephone"]):
         raise ValueError("Téléphone confirmé invalide.")
     if d["email"] and not email_valide(d["email"]):
@@ -143,10 +155,11 @@ def e(v):
     return escape(str(v), quote=True)
 
 
-def _lien(libelle, href, classe="", *, attributs=""):
+def _lien(libelle, href, classe="", *, attributs="", note=""):
     if not href:
         return f'<span class="{classe} indisponible" aria-disabled="true">{e(libelle)}<small>À confirmer</small></span>'
-    return f'<a class="{classe}" href="{e(href)}"{attributs}>{e(libelle)}</a>'
+    sous_titre = f'<small class="action-note">{e(note)}</small>' if note else ""
+    return f'<a class="{classe}" href="{e(href)}"{attributs}>{e(libelle)}{sous_titre}</a>' 
 
 
 def _figure(photo=None, *, hero=False, galerie=False, ambiance=False):
@@ -172,7 +185,11 @@ def _services(d, theme, photos, tel, email):
         titre = s["titre"]
         image = _figure(photos[i % len(photos)] if photos else None, ambiance=True)
         mail = "mailto:" + quote(email, safe="@") + "?" + urlencode({"subject": "Renseignement : " + titre}, quote_via=quote) if email else ""
-        lien = _lien("Écrire : " + titre, mail, "bouton secondaire") if mail else _lien("Appeler : " + titre, tel, "bouton secondaire")
+        if mail:
+            lien = _lien("Écrire : " + titre, mail, "bouton secondaire")
+        else:
+            lien = (_lien("Appeler : " + titre, tel, "bouton secondaire appel-bureau")
+                    + f'<a class="bouton secondaire contact-mobile" href="#contact">Se renseigner : {e(titre)}</a>')
         points = "".join(f"<li>{e(p)}</li>" for p in s["points_cles"])
         note = '<p class="etiquette">Service d’exemple · à confirmer</p>' if exemples else ""
         cartes.append(f'<article class="service">{image}<div class="service-texte">{note}<h3>{e(titre)}</h3>'
@@ -187,6 +204,8 @@ def construire_html(fiche, photos, contenu=None, *, multi_pages=False, page_serv
     if page_services and not multi_pages:
         raise ValueError("La page services exige le mode multi-pages.")
     theme = THEMES.get(ALIASES.get(normaliser(fiche["metier"]), normaliser(fiche["metier"])), DEFAUT)
+    presentation = d["presentation"] or PRESENTATIONS_EXEMPLES.get(theme[0], "Découvrez les prestations et préparez votre visite.")
+    etiquette_presentation = '' if d["presentation"] else '<span class="note presentation-label">Présentation d’exemple · à confirmer</span>' 
     nom = e(fiche["nom"])
     metier = e(fiche["metier"])
     ville = e(fiche.get("ville") or "")
@@ -197,8 +216,10 @@ def construire_html(fiche, photos, contenu=None, *, multi_pages=False, page_serv
     mail = "mailto:" + quote(d["email"], safe="@") if d["email"] else ""
     carte = "https://www.google.com/maps/dir/?" + urlencode({"api": 1, "destination": adresse}) if adresse else ""
     # Liens externes seulement sur action de l'utilisateur, aucune requête au chargement.
-    actions = (_lien("Appeler", tel, "action appel") + _lien("Itinéraire", carte, "action carte",
-               attributs=' rel="noreferrer noopener"') + _lien("Écrire", mail, "action mail"))
+    actions = (_lien("Appeler", tel, "action appel", note="" if d["telephone"] else "À confirmer")
+               + _lien("Itinéraire", carte, "action carte", attributs=' rel="noreferrer noopener"',
+                       note="" if d["adresse"] else "À confirmer")
+               + _lien("Écrire", mail, "action mail"))
     prefixe = "index.html" if page_services else ""
     nav = f'<a href="{prefixe}#accueil">Accueil</a><a href="{prefixe}#services">Services</a><a href="{prefixe}#photos">Galerie</a><a href="{prefixe}#contact">Contact</a>'
     if multi_pages:
@@ -236,12 +257,12 @@ def construire_html(fiche, photos, contenu=None, *, multi_pages=False, page_serv
     else:
         corps = f"""
 <section class="hero" id="accueil"><div class="hero-texte"><p class="metier">{metier}{' · ' + ville if ville else ''}</p>
-<h1>{nom}</h1>{statut}<p class="note">Présentation à valider avec le commerce.</p>
-<div class="hero-actions">{_lien("Appeler", tel, "bouton")}<a class="bouton secondaire" href="#services">Découvrir les services</a></div></div>{_figure(photos[0] if photos else None, hero=True)}</section>
+<h1>{nom}</h1>{statut}<div class="presentation-exemple">{etiquette_presentation}<p>{e(presentation)}</p></div>
+<div class="hero-actions">{_lien("Appeler", tel, "bouton appel-bureau")}<a class="bouton secondaire" href="#services">Découvrir les services</a></div></div>{_figure(photos[0] if photos else None, hero=True)}</section>
 {titre_services}
 <section class="section" id="photos"><h2>Galerie</h2><div class="galerie-grille">{images}</div></section>
-<section class="section acces" id="horaires"><div><h2>Horaires &amp; accès</h2>{note_h}<table><caption>Horaires (Europe/Paris)</caption><tbody>{''.join(horaires)}</tbody></table></div>
-<div class="acces-carte"><h3>Nous trouver</h3><p>{e(adresse) if adresse else "Adresse non renseignée"}{note_a}</p>{_lien("Itinéraire", carte, "bouton secondaire")}</div></section>
+<section class="section" id="horaires"><h2>Horaires &amp; accès</h2><div class="acces"><div class="panneau horaires-panneau"><h3>Horaires</h3>{note_h}<table><caption>Europe/Paris</caption><tbody>{''.join(horaires)}</tbody></table></div>
+<div class="panneau acces-carte"><h3>Nous trouver</h3><p class="adresse-ligne">{e(adresse) if adresse else "Adresse non renseignée"}{note_a}</p>{_lien("Itinéraire", carte, "bouton secondaire")}</div></div></section>
 {avis}"""
     visionneuse = ('<dialog id="visionneuse" aria-label="Photo agrandie"><button type="button" class="fermer" aria-label="Fermer la photo">×</button><img alt="Photo fournie par le client"></dialog>' if photos and not page_services else "")
     return f"""<!doctype html>
@@ -250,7 +271,7 @@ def construire_html(fiche, photos, contenu=None, *, multi_pages=False, page_serv
 content="default-src 'none'; img-src 'self' file:; style-src 'self' file:; font-src 'self' file:; script-src 'self' file:; base-uri 'none'; form-action 'none'">
 <title>Maquette — {nom}</title><link rel="stylesheet" href="assets/premium.css"><script defer src="assets/premium.js"></script></head>
 <body><div class="preview">{e(BANDEAU)}</div>{header}
-<main class="shell">{corps}<section class="section contact" id="contact"><div><h2>Contact</h2><p>Coordonnées du commerce</p><div class="hero-actions">{_lien("Appeler", tel, "bouton")}{_lien("Écrire", mail, "bouton secondaire")}</div></div>{coord}</section></main>
+<main class="shell">{corps}<section class="section" id="contact"><h2>Contact</h2><div class="contact panneau"><div><h3>Coordonnées du commerce</h3><div class="hero-actions">{_lien("Appeler", tel, "bouton appel-bureau")}{_lien("Écrire", mail, "bouton secondaire")}</div></div>{coord}</div></section></main>
 <footer class="shell">{nom} · Maquette privée à valider</footer>
 <nav class="barre-mobile" aria-label="Actions rapides">{actions}</nav>
 {visionneuse}
