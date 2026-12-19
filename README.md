@@ -37,6 +37,10 @@ maquette --prospect IDENTIFIANT --surveiller
 
 Fiches avec statut `photos_client`, dossier privé par établissement, site vitrine mobile-first en un écran défilant, 7 palettes, polices locales, barre d’actions fixes, horaires dynamiques Europe/Paris et galerie tactile. Blocs gris étiquetés puis photos du client optimisées automatiquement ; contenu confirmé dans `contenu_site.json`. Maquette non officielle, noindex, aucun formulaire. Option `--multi-pages` à partir de six services confirmés. Les demandes de photos sont des brouillons adaptés au métier, à valider et envoyer soi-même. Voir [le guide des maquettes](MAQUETTES.md).
 
+## Dossier prospect (V1 locale)
+
+Préparation hors réseau d’un dossier privé à relire à partir d’une fiche existante : analyse sourcée ou « à confirmer », proposition de site, e-mail court sans tarif, devis à préparer, scénario vidéo et une ligne de suivi. Voir [le modèle et l’exemple fictif](DOSSIER_PROSPECT.md). Aucun dossier réel ne doit être ajouté au dépôt.
+
 ## Prospection en France
 
 Choisissez 7, puis une activité (boulangerie, coiffure ou restauration traditionnelle) et un code postal. Le programme interroge [l’API Recherche d’entreprises](https://recherche-entreprises.api.gouv.fr/docs/) sans clé. Seule la première page de dix entreprises maximum est examinée. Le filtre d’activité porte sur l’entreprise puis sur chaque établissement. Des commerces peuvent donc manquer.
