@@ -4,7 +4,7 @@ Le module analyse des pistes commerciales en France. Il **ne contacte personne, 
 
 ## Lancement
 
-Python 3.10+ (bibliothèque standard, aucune dépendance d'exécution).
+Python 3.10+ et Pillow pour la gestion locale des photos (installer avec `python3 -m pip install -e .`).
 
 Depuis la racine du dépôt, sur Linux/macOS/Codespaces :
 
@@ -75,7 +75,7 @@ Classement par catégorie dans cet ordre, puis score croissant, confirmation du 
 Tous les fichiers produits vont dans `prospection_donnees/`, ignoré par Git :
 
 - `prospection.sqlite3` : tables `cache`, `executions`, `prospects`. Chaque audit est enregistré dans une transaction. Résultats de source et audits conservés 24 h, commune 7 jours. Seules les données utiles et normalisées des sources sont stockées (pas les réponses brutes du registre ni les données Google).
-- `prospects.csv` : export UTF-8 BOM, séparateur point-virgule, trié par potentiel. Il contient nom, métier, adresse, téléphone, catégorie, score, défauts, source, lien, fiabilité, statut registre/SIRET et notes ; si renseignés, argumentaire et fourchette de prix. Les chaînes susceptibles de devenir des formules de tableur sont neutralisées (téléphones +33 compris).
+- `prospects.csv` : export UTF-8 BOM, séparateur point-virgule, trié par potentiel. Il contient nom, métier, adresse, téléphone, catégorie, score, défauts, source, lien, fiabilité, statut registre/SIRET et notes ; si renseignés, argumentaire et fourchette de prix. Les colonnes `prospect_id`, `photos_client` et `dossier_photos` permettent de préparer les maquettes privées. Les chaînes susceptibles de devenir des formules de tableur sont neutralisées (téléphones +33 compris).
 - `prospection.log` : pannes, réessais, contrôles et résumé, sans clé API ni réponse brute.
 
 Relancer la même commande après interruption : les commerces déjà terminés ne sont pas réaudités, les échecs et les éléments en attente le sont. Si l'exécution précédente est terminée, une nouvelle recherche peut réutiliser le cache encore valide. `--actualiser` démarre une nouvelle exécution en ignorant les caches et la file précédente. En cas de panne source, relancer après rétablissement pour enrichir la découverte. Utiliser un dossier distinct via `--dossier` pour séparer des campagnes, et ne pas commettre de données réelles dans le dépôt. Un arrêt machine brutal peut interrompre l'export CSV, mais les audits déjà validés restent dans SQLite.
@@ -95,3 +95,7 @@ python3 -m unittest discover -s tests -v
 ```
 
 Les tests remplacent les réponses d'API et de sites par des fixtures fictives : quatre catégories, 20 commerces, limites, dédoublonnage, erreurs d'API et individuelles, redirections bloquées, reprise, CSV/SQLite, cache, confirmation des options payantes. Ils ne consomment aucun crédit. Un résultat réel dépend de l'état des API et de la disponibilité des sites ; une panne ne doit pas produire de fausses certitudes.
+
+## Maquettes privées
+
+La commande `maquette --liste` affiche les dossiers de photos par prospect. Voir [MAQUETTES.md](MAQUETTES.md) pour créer une maquette, demander les photos et activer la surveillance.
