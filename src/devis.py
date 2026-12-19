@@ -11,6 +11,7 @@ from pathlib import Path
 
 RACINE = Path(__file__).resolve().parents[1]
 FICHIER_PRIX_PRIVES = RACINE / "prix_prives.json"
+LIGNE_PHOTOS_CLIENT = "Photos fournies par le client"
 
 CLES_REQUISES = (
     "creation_site",
@@ -80,6 +81,7 @@ def calculer_devis(
         "forfait_mensuel": mensuel,
         "total_12_mois": paiement_unique + mensuel * 12,
         "total_24_mois": paiement_unique + mensuel * 24,
+        "photos_client": LIGNE_PHOTOS_CLIENT,
     }
 
 
@@ -129,6 +131,7 @@ def calculer_devis_interactif() -> None:
     print("\n=== Devis ===")
     print(f"Création du site : {_euros(devis['creation_site'])}")
     print(f"Options : {_euros(devis['options'])}")
+    print(devis["photos_client"])
     print(f"Paiement unique total : {_euros(devis['paiement_unique'])}")
     print(f"Acompte (50 %) : {_euros(devis['acompte'])}")
     print(f"Solde : {_euros(devis['solde'])}")

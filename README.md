@@ -19,6 +19,24 @@ Un menu interactif en français, en ligne de commande, avec huit choix :
 
 Les quatre premières fonctions utilisent des exemples locaux. L'option 7 interroge un annuaire public et l'option 8 permet une génération IA facultative. Le programme ne publie rien tout seul : chaque texte doit être relu et adapté avant publication.
 
+## Nouveau module : Prospection locale (commande dédiée)
+
+```bash
+./prospection --ville "Orléans" --metier "coiffeur" --limite 20
+```
+
+Recherche OpenStreetMap et registre public, dédoublonnage prudent, audit des sites, score et défauts, CSV classé, SQLite et reprise après interruption. Google Places et l'IA sont facultatifs et ne nécessitent aucune clé par défaut. Voir le [guide complet](PROSPECTION.md), notamment les limites de fiabilité et de stockage des données Google. L'option 7 du menu historique reste disponible pour la recherche simple par code postal.
+
+## Maquettes premium et photos client
+
+```bash
+python3 -m pip install -e .
+maquette --liste
+maquette --prospect IDENTIFIANT --surveiller
+```
+
+Fiches avec statut `photos_client`, dossier privé par établissement, site vitrine mobile-first en un écran défilant, 7 palettes, polices locales, barre d’actions fixes, horaires dynamiques Europe/Paris et galerie tactile. Blocs gris étiquetés puis photos du client optimisées automatiquement ; contenu confirmé dans `contenu_site.json`. Maquette non officielle, noindex, aucun formulaire. Option `--multi-pages` à partir de six services confirmés. Les demandes de photos sont des brouillons adaptés au métier, à valider et envoyer soi-même. Voir [le guide des maquettes](MAQUETTES.md).
+
 ## Prospection en France
 
 Choisissez 7, puis une activité (boulangerie, coiffure ou restauration traditionnelle) et un code postal. Le programme interroge [l’API Recherche d’entreprises](https://recherche-entreprises.api.gouv.fr/docs/) sans clé. Seule la première page de dix entreprises maximum est examinée. Le filtre d’activité porte sur l’entreprise puis sur chaque établissement. Des commerces peuvent donc manquer.
@@ -50,7 +68,7 @@ Le programme ne charge pas automatiquement les fichiers .env. Si le choix 8 est 
 
 ## Calculateur de devis
 
-Le calculateur lit les prix dans un fichier privé `prix_prives.json`, ignoré par Git et jamais publié. Pour l'utiliser, copiez `prix.exemple.json` en `prix_prives.json`, renseignez vos prix, puis choisissez « Calculer un devis » dans le menu. Il calcule le paiement unique, l'acompte de 50 %, le forfait mensuel et les totaux sur 12 et 24 mois.
+Le calculateur lit les prix dans un fichier privé `prix_prives.json`, ignoré par Git et jamais publié. Pour l'utiliser, copiez `prix.exemple.json` en `prix_prives.json`, renseignez vos prix, puis choisissez « Calculer un devis » dans le menu. Il calcule le paiement unique, l'acompte de 50 %, le forfait mensuel et les totaux sur 12 et 24 mois. Le devis inclut la ligne « Photos fournies par le client », sans modification des tarifs.
 
 Utilisez deux décimales au maximum. Le calcul utilise Decimal. Un demi-centime est arrondi au centime supérieur pour l’acompte, puis le solde est obtenu par différence.
 
