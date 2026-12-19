@@ -6,6 +6,7 @@ Un modèle sans prix réels est fourni dans ``prix.exemple.json``.
 """
 
 import json
+from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parents[1]
@@ -20,6 +21,18 @@ CLES_REQUISES = (
 )
 
 
+def _montant(valeur):
+    if type(valeur) not in (int, float, Decimal):
+        raise ValueError("Montant invalide")
+    montant = Decimal(str(valeur))
+    try:
+        if not montant.is_finite() or montant < 0 or montant != montant.quantize(Decimal("0.01")):
+            raise ValueError("Montant invalide")
+    except InvalidOperation:
+        raise ValueError("Montant invalide") from None
+    return montant
+
+
 def charger_prix(chemin: Path = FICHIER_PRIX_PRIVES) -> dict:
     """Charge et valide les prix depuis le fichier privé."""
     if not chemin.exists():
@@ -27,11 +40,15 @@ def charger_prix(chemin: Path = FICHIER_PRIX_PRIVES) -> dict:
             "Fichier de prix privé introuvable. "
             "Copiez prix.exemple.json en prix_prives.json et renseignez vos prix."
         )
-    prix = json.loads(chemin.read_text(encoding="utf-8"))
+    prix = json.loads(chemin.read_text(encoding="utf-8"), parse_float=Decimal)
+    if not isinstance(prix, dict):
+        raise ValueError("Format des prix invalide.")
     for cle in CLES_REQUISES:
         if cle not in prix:
             raise ValueError(f"Prix manquant dans le fichier privé : {cle}")
-        if not isinstance(prix[cle], (int, float)) or prix[cle] < 0:
+        try:
+            _montant(prix[cle])
+        except (ValueError, InvalidOperation):
             raise ValueError(f"Prix invalide dans le fichier privé : {cle}")
     return prix
 
@@ -43,8 +60,9 @@ def calculer_devis(
     formulaire: bool = False,
 ) -> dict:
     """Calcule un devis à partir des prix fournis, sans prix en dur."""
-    if pages_supplementaires < 0:
-        raise ValueError("Le nombre de pages supplémentaires ne peut pas être négatif.")
+    if type(pages_supplementaires) is not int or pages_supplementaires < 0:
+        raise ValueError("Le nombre de pages supplémentaires doit être un entier positif ou nul.")
+    prix = {cle: _montant(prix[cle]) for cle in CLES_REQUISES}
     options = pages_supplementaires * prix["page_supplementaire"]
     if fiche_google_maps:
         options += prix["fiche_google_maps"]
@@ -52,12 +70,13 @@ def calculer_devis(
         options += prix["formulaire_devis_rendez_vous"]
     paiement_unique = prix["creation_site"] + options
     mensuel = prix["forfait_mensuel"]
+    acompte = (paiement_unique / 2).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     return {
         "creation_site": prix["creation_site"],
         "options": options,
         "paiement_unique": paiement_unique,
-        "acompte": round(paiement_unique / 2, 2),
-        "solde": round(paiement_unique - paiement_unique / 2, 2),
+        "acompte": acompte,
+        "solde": paiement_unique - acompte,
         "forfait_mensuel": mensuel,
         "total_12_mois": paiement_unique + mensuel * 12,
         "total_24_mois": paiement_unique + mensuel * 24,
@@ -90,8 +109,8 @@ def _demander_nombre(message: str) -> int:
         return nombre
 
 
-def _euros(montant: float) -> str:
-    if float(montant).is_integer():
+def _euros(montant: Decimal) -> str:
+    if montant == int(montant):
         return f"{int(montant)} €"
     return f"{montant:.2f} €".replace(".", ",")
 
@@ -100,7 +119,7 @@ def calculer_devis_interactif() -> None:
     """Demande les options et affiche le devis calculé."""
     try:
         prix = charger_prix()
-    except (FileNotFoundError, ValueError, json.JSONDecodeError) as erreur:
+    except (OSError, ValueError) as erreur:
         print(f"\n{erreur}\n")
         return
     pages = _demander_nombre("Pages supplémentaires (0 si aucune) : ")

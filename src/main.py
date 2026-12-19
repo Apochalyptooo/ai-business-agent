@@ -1,13 +1,17 @@
 """AI Business Agent — menu interactif en ligne de commande.
 
-Les réponses sont des exemples locaux : aucune API d'intelligence artificielle
-n'est encore connectée au projet.
+Les réponses locales et la recherche d'entreprises fonctionnent sans API OpenAI.
+Le mode IA est facultatif, configuré et confirmé par l'utilisateur.
 """
 
 try:
     from src.devis import calculer_devis_interactif
+    from src.prospection import prospecter
+    from src.ia import assistant_ia
 except ImportError:  # lancement direct : python3 src/main.py
     from devis import calculer_devis_interactif
+    from prospection import prospecter
+    from ia import assistant_ia
 
 
 def demander_texte(message: str) -> str:
@@ -72,6 +76,8 @@ def afficher_menu() -> None:
     print("4. Trouver des idées de revenus")
     print("5. Calculer un devis")
     print("6. Quitter")
+    print("7. Rechercher des commerces et préparer un devis")
+    print("8. Générer un brouillon avec l’IA (facultatif)")
 
 
 def main() -> None:
@@ -82,11 +88,13 @@ def main() -> None:
         "3": creer_publication_facebook,
         "4": trouver_idees_revenus,
         "5": calculer_devis_interactif,
+        "7": lambda: prospecter(calculer_devis_interactif),
+        "8": assistant_ia,
     }
 
     while True:
         afficher_menu()
-        choix = input("Votre choix (1 à 6) : ").strip()
+        choix = input("Votre choix (1 à 8) : ").strip()
 
         if choix == "6":
             print("Merci d'avoir utilisé AI Business Agent. À bientôt !")
@@ -94,7 +102,7 @@ def main() -> None:
         if choix in actions:
             actions[choix]()
         else:
-            print("Choix invalide. Saisissez un nombre de 1 à 6.\n")
+            print("Choix invalide. Saisissez un nombre de 1 à 8.\n")
 
 
 if __name__ == "__main__":
