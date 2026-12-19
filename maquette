@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+from src.maquettes import main
+
+raise SystemExit(main())

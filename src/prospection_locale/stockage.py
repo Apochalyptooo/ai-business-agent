@@ -1,6 +1,8 @@
 """Cache SQLite et file de travail transactionnelle, export CSV atomique."""
 import csv
 import json
+import logging
+import re
 import os
 from pathlib import Path
 import sqlite3
@@ -9,11 +11,16 @@ import uuid
 
 from .audit import cle_potentiel
 from .modeles import Commerce
+from src.photos_client import (A_DEMANDER, RECUES, chemin_relatif_photos,
+                               dossier_photos, examiner_photos)
+
+LOG = logging.getLogger("prospection")
 
 
 CHAMPS = ["nom", "metier", "adresse", "telephone", "categorie", "score", "defauts", "source",
           "site", "statut_registre", "siret", "fiabilite", "notes", "temps_html", "pagespeed",
-          "copyright", "argumentaire", "fourchette_prix", "etat", "ville"]
+          "copyright", "argumentaire", "fourchette_prix", "etat", "ville",
+          "prospect_id", "photos_client", "dossier_photos"]
 
 
 def _json(objet):
@@ -48,10 +55,24 @@ class Stockage:
                 temps_html REAL, pagespeed INTEGER, copyright INTEGER,
                 argumentaire TEXT, fourchette_prix TEXT, etat TEXT NOT NULL,
                 ville TEXT NOT NULL, resultat TEXT,
+                photos_client TEXT NOT NULL DEFAULT 'à demander'
+                    CHECK(photos_client IN ('à demander', 'reçues')),
+                dossier_photos TEXT NOT NULL DEFAULT '',
                 PRIMARY KEY(execution, id)
             );
         """)
         with self.db:
+            # Migration additive des bases déjà créées, sans supprimer les
+            # exécutions, les audits ou le cache historique.
+            self.db.execute("BEGIN IMMEDIATE")
+            colonnes = {r["name"] for r in self.db.execute("PRAGMA table_info(prospects)")}
+            if "photos_client" not in colonnes:
+                self.db.execute("""ALTER TABLE prospects ADD COLUMN photos_client TEXT NOT NULL
+                    DEFAULT 'à demander' CHECK(photos_client IN ('à demander','reçues'))""")
+            if "dossier_photos" not in colonnes:
+                self.db.execute("ALTER TABLE prospects ADD COLUMN dossier_photos TEXT NOT NULL DEFAULT ''")
+            self.db.execute("""UPDATE prospects SET dossier_photos='clients/'||id||'/photos_client'
+                               WHERE dossier_photos=''""")
             self.db.execute("DELETE FROM cache WHERE expire <= ?", (time.time(),))
 
     def close(self):
@@ -87,6 +108,7 @@ class Stockage:
                     statut_registre,siret,etat,ville) VALUES (?,?,?,?,?,?,?,?,?,?,?,'attente',?)""",
                     (identifiant, c.identifiant, i, _json(c.vers_dict()), c.nom, c.metier,
                      c.adresse, c.telephone, " ; ".join(c.sources), c.statut_registre, c.siret, ville))
+        self.synchroniser_photos(execution=identifiant)
         return identifiant
 
     def elements(self, execution):
@@ -116,10 +138,71 @@ class Stockage:
         with self.db:
             self.db.execute("UPDATE executions SET terminee=1 WHERE id=?", (execution,))
 
-    def lignes(self, execution):
-        rows = self.db.execute("SELECT resultat FROM prospects WHERE execution=? AND resultat IS NOT NULL",
-                               (execution,)).fetchall()
-        return sorted((json.loads(r["resultat"]) for r in rows), key=cle_potentiel)
+    def definir_statut_photos(self, identifiant, statut):
+        if statut not in (A_DEMANDER, RECUES):
+            raise ValueError("Statut photos_client invalide.")
+        relatif = chemin_relatif_photos(identifiant).as_posix()
+        with self.db:
+            self.db.execute("UPDATE prospects SET photos_client=?,dossier_photos=? WHERE id=?",
+                            (statut, relatif, identifiant))
+
+    def synchroniser_photos(self, execution=None):
+        requete = "SELECT DISTINCT id FROM prospects"
+        params = ()
+        if execution is not None:
+            requete += " WHERE execution=?"
+            params = (execution,)
+        statuts = {}
+        for r in self.db.execute(requete, params).fetchall():
+            identifiant = r["id"]
+            try:
+                dossier = dossier_photos(self.chemin.parent, identifiant)
+                inventaire = examiner_photos(dossier)
+                self.definir_statut_photos(identifiant, inventaire.statut)
+                statuts[identifiant] = inventaire.statut
+                if inventaire.avertissements:
+                    LOG.warning("Photos du prospect %s : %d fichier(s) à vérifier.",
+                                identifiant, len(inventaire.avertissements))
+            except (OSError, ValueError) as e:
+                # Ne pas arrêter la prospection pour un dossier inaccessible ;
+                # ne pas inventer un statut reçu ni écraser un statut connu.
+                LOG.warning("Dossier photos du prospect %s inaccessible : %s", identifiant, type(e).__name__)
+        return statuts
+
+    def lister_fiches(self):
+        rows = self.db.execute("""SELECT p.id,p.nom,p.metier,p.adresse,p.telephone,p.ville,
+                    p.photos_client,p.dossier_photos,p.siret
+                    FROM prospects p JOIN executions e ON p.execution=e.id
+                    ORDER BY e.cree DESC,p.ordinal ASC,p.id ASC""").fetchall()
+        uniques = {}
+        for r in rows:
+            uniques.setdefault(r["id"], dict(r))
+        return sorted(uniques.values(), key=lambda f: (f["nom"].casefold(), f["adresse"] or "", f["id"]))
+
+    def fiche_prospect(self, identifiant):
+        if not isinstance(identifiant, str) or not re.fullmatch(r"[a-f0-9]{8,24}", identifiant):
+            raise ValueError("Identifiant invalide : 8 à 24 caractères hexadécimaux.")
+        fiches = [f for f in self.lister_fiches() if f["id"].startswith(identifiant)]
+        if len(fiches) > 1:
+            raise ValueError("Préfixe ambigu, utilisez l'identifiant complet.")
+        return fiches[0] if fiches else None
+
+    def lignes(self, execution, *, synchroniser=True):
+        if synchroniser:
+            self.synchroniser_photos(execution)
+        rows = self.db.execute("""SELECT id,resultat,photos_client,dossier_photos FROM prospects
+                    WHERE execution=? AND resultat IS NOT NULL""", (execution,)).fetchall()
+        resultats = []
+        for r in rows:
+            ligne = json.loads(r["resultat"])
+            ligne.update(prospect_id=r["id"], photos_client=r["photos_client"], dossier_photos=r["dossier_photos"])
+            resultats.append(ligne)
+        return sorted(resultats, key=cle_potentiel)
+
+    def exporter_derniere_execution(self):
+        r = self.db.execute("SELECT id FROM executions ORDER BY cree DESC LIMIT 1").fetchone()
+        if r:
+            exporter_csv(self.chemin.parent / "prospects.csv", self.lignes(r["id"]))
 
 
 def _cellule(v):
