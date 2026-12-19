@@ -7,12 +7,20 @@ Un seul document interne `dossier.md`, à côté d’un sous-dossier `maquette/`
 1. Identité de travail et provenance du relevé (à confirmer).
 2. Analyse : présence web, adresse, téléphone, horaires, e-mail. Pour chaque fait confirmé, valeur, source et date ; sinon « à confirmer ».
 3. Proposition de site et emplacement de la maquette à joindre manuellement, après contrôle.
-4. Objet et brouillon de premier e-mail de moins de 120 mots, sans tarif, avec « non merci » et [SIGNATURE].
+4. Objet et brouillon de premier e-mail de moins de 120 mots, sans prix ni promesse de classement, avec « non merci » et trois emplacements obligatoires à renseigner.
 5. Devis à préparer manuellement en privé, avec le calculateur existant, après définition du périmètre.
 6. Exemple de scénario vidéo de 20 secondes, à valider ; aucun tarif vidéo.
 7. Une ligne de suivi : « Dossier préparé · à relire · aucun contact effectué. »
 
 Voir [l'exemple fictif rempli](exemples/dossier_prospect_fictif.md).
+
+## Premier e-mail : préparation uniquement
+
+La structure du modèle est validée, pas le texte définitif à envoyer. Le générateur conserve exactement les emplacements `[NOM DU COMMERCE]`, `[détail vrai et vérifié sur le commerce]` et `[SIGNATURE]` ; aucun remplissage automatique. Avant tout premier contact, vérifier le détail effectivement observé sur le commerce, consigner sa source et sa date, renseigner les trois emplacements, relire et valider le texte exact (objet et corps). Aucun envoi si un crochet (`[` ou `]`) subsiste dans l'objet ou le corps, si le détail n'est pas vérifié ou si le texte n'est pas validé. Moins de 120 mots, aucun prix, aucune promesse de classement ; conserver la sortie « non merci ».
+
+Pendant les fêtes, préparer les dossiers uniquement, sans prospection commerciale ni contact. Les premiers contacts sont envisagés en janvier 2027, après l'avis du conseiller et la création effective de l'activité. Une fois l'activité créée en janvier, remplacer la première phrase par « Je crée des sites internet pour les commerçants locaux. » Cette modification est à faire et à valider manuellement ; aucune action n'est déclenchée par la date.
+
+Un dossier de test interne ne constitue pas un prospect à contacter. Réserver les essais réels à la préparation interne, sans transmission ni publication. Le module ne possède aucune fonction d'envoi.
 
 ## Essai à partir d'une prospection déjà enregistrée
 

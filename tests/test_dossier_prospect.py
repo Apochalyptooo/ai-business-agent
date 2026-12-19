@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from src.dossier_prospect import (
-    EMAIL, STATUT, construire_dossier, enregistrer_dossier, lire_faits, lire_prospect,
+    EMAIL, OBJET_EMAIL, REGLE_EMAIL, STATUT, construire_dossier, enregistrer_dossier, lire_faits, lire_prospect,
 )
 
 
@@ -147,12 +147,55 @@ class DossierProspectTests(unittest.TestCase):
                                           "--", "exemples/dossier_prospect_fictif.md"],
                                          capture_output=True).returncode, 0)
 
+    def test_modele_email_exact_et_crochets_obligatoires(self):
+        attendu = """Bonjour,
+
+Je prépare une activité de création de sites internet pour les commerçants locaux. En regardant [détail vrai et vérifié sur le commerce], je me suis dit qu'un site simple, adapté aux smartphones, pourrait vous aider à présenter vos services et vos horaires.
+
+Je peux vous montrer un aperçu, sans engagement. Un échange de dix minutes suffit pour me dire ce que vous en pensez.
+
+Si cela ne vous intéresse pas, un simple « non merci » suffit.
+
+Cordialement,
+[SIGNATURE]"""
+        self.assertEqual(EMAIL, attendu)
+        self.assertEqual(OBJET_EMAIL, "Une idée de site pour [NOM DU COMMERCE]")
+        modele = OBJET_EMAIL + "\n" + EMAIL
+        self.assertEqual(modele.count("["), 3)
+        self.assertEqual(modele.count("]"), 3)
+        self.assertNotRegex(modele.lower(), r"[€$]|\d|prix|tarif|classement|référencement|google")
+        self.assertIn("Aucun envoi si un crochet subsiste", REGLE_EMAIL)
+        self.assertIn("si le détail n’est pas vérifié", REGLE_EMAIL)
+        self.assertIn("sans validation humaine du texte exact", REGLE_EMAIL)
+
+    def test_brouillon_non_personnalise_meme_avec_faits_confirmes(self):
+        self.ecrire_faits({"presence_web": {
+            "confirme": True, "valeur": "Site de démonstration vérifié",
+            "source": "Source fictive de test", "date": "2023-11-14",
+        }})
+        texte = enregistrer_dossier(self.base, ID, fichier_faits=self.faits).read_text()
+        section = texte.split("## Premier e-mail — brouillon non envoyé", 1)[1].split("## Devis", 1)[0]
+        self.assertIn(REGLE_EMAIL, section)
+        self.assertIn("Objet : " + OBJET_EMAIL, section)
+        self.assertIn(EMAIL, section)
+        self.assertNotIn("Atelier Horizon", section)
+        self.assertNotIn("Site de démonstration vérifié", section)
+
+    def test_documentation_pause_et_changement_manuel(self):
+        doc = (Path(__file__).resolve().parents[1] / "DOSSIER_PROSPECT.md").read_text()
+        self.assertIn("Je crée des sites internet pour les commerçants locaux.", doc)
+        self.assertIn("Pendant les fêtes", doc)
+        self.assertIn("janvier 2027", doc)
+        self.assertIn("après l'avis du conseiller et la création effective de l'activité", doc)
+        self.assertIn("Aucun envoi si un crochet", doc)
+
     def test_email_video_et_exemple_public(self):
         exemple = construire_dossier({"nom": "Atelier Horizon", "metier": "Coiffeur"}, fictif=True)
         self.assertIn("EXEMPLE FICTIF ANONYMISÉ", exemple)
         self.assertEqual(exemple, (Path(__file__).resolve().parents[1] /
                          "exemples/dossier_prospect_fictif.md").read_text())
         self.assertLess(len(EMAIL.split()), 120)
+        self.assertLess(len((OBJET_EMAIL + " " + EMAIL).split()), 120)
         self.assertIn("non merci", EMAIL)
         self.assertTrue(EMAIL.endswith("[SIGNATURE]"))
         self.assertNotRegex(EMAIL, r"[€$]|\d|tarif|prix|@")

@@ -24,17 +24,22 @@ CHAMPS = {
     "horaires": "Horaires",
     "email": "E-mail",
 }
+OBJET_EMAIL = "Une idée de site pour [NOM DU COMMERCE]"
 EMAIL = """Bonjour,
 
-Je prépare une activité de création de sites internet pour les commerçants locaux. J’aimerais vous présenter une idée de site vitrine pour votre établissement, adaptée aux smartphones.
+Je prépare une activité de création de sites internet pour les commerçants locaux. En regardant [détail vrai et vérifié sur le commerce], je me suis dit qu'un site simple, adapté aux smartphones, pourrait vous aider à présenter vos services et vos horaires.
 
-Seriez-vous intéressé par un aperçu, sans engagement ?
+Je peux vous montrer un aperçu, sans engagement. Un échange de dix minutes suffit pour me dire ce que vous en pensez.
 
 Si cela ne vous intéresse pas, un simple « non merci » suffit.
 
 Cordialement,
-
 [SIGNATURE]"""
+REGLE_EMAIL = ("Brouillon uniquement : renseigner les trois emplacements entre crochets, "
+               "vérifier le détail et consigner sa source et sa date. "
+               "Aucun envoi si un crochet subsiste dans l’objet ou le corps, "
+               "si le détail n’est pas vérifié, ou sans validation humaine du texte exact. "
+               "Moins de 120 mots, aucun prix, aucune promesse de classement.")
 STATUT = "Dossier préparé · à relire · aucun contact effectué."
 IDENTIFIANT = re.compile(r"[a-f0-9]{8,24}\Z")
 CATEGORIES = {"Aucun site", "Réseaux sociaux uniquement", "Site à refaire", "Site correct"}
@@ -143,7 +148,9 @@ def construire_dossier(fiche: dict, faits: dict | None = None, *, fictif=False) 
         "",
         "## Premier e-mail — brouillon non envoyé",
         "",
-        "Objet : Proposition de maquette de site vitrine",
+        REGLE_EMAIL,
+        "",
+        f"Objet : {OBJET_EMAIL}",
         "",
         EMAIL,
         "",
