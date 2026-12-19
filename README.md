@@ -27,7 +27,7 @@ Les quatre premières fonctions utilisent des exemples locaux. L'option 7 interr
 
 Recherche OpenStreetMap et registre public, dédoublonnage prudent, audit des sites, score et défauts, CSV classé, SQLite et reprise après interruption. Google Places et l'IA sont facultatifs et ne nécessitent aucune clé par défaut. Voir le [guide complet](PROSPECTION.md), notamment les limites de fiabilité et de stockage des données Google. L'option 7 du menu historique reste disponible pour la recherche simple par code postal.
 
-## Maquettes et photos client
+## Maquettes premium et photos client
 
 ```bash
 python3 -m pip install -e .
@@ -35,7 +35,7 @@ maquette --liste
 maquette --prospect IDENTIFIANT --surveiller
 ```
 
-Fiches avec statut `photos_client`, dossier privé par établissement, maquette locale avec blocs gris étiquetés puis photos du client optimisées automatiquement. Les demandes de photos sont des brouillons adaptés au métier, à valider et envoyer soi-même. Voir [le guide des maquettes](MAQUETTES.md).
+Fiches avec statut `photos_client`, dossier privé par établissement, site vitrine mobile-first en un écran défilant, 7 palettes, polices locales, barre d’actions fixes, horaires dynamiques Europe/Paris et galerie tactile. Blocs gris étiquetés puis photos du client optimisées automatiquement ; contenu confirmé dans `contenu_site.json`. Maquette non officielle, noindex, aucun formulaire. Option `--multi-pages` à partir de six services confirmés. Les demandes de photos sont des brouillons adaptés au métier, à valider et envoyer soi-même. Voir [le guide des maquettes](MAQUETTES.md).
 
 ## Prospection en France
 
